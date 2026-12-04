@@ -1,0 +1,28 @@
+# S2 sample list: one YouTube link per line. Lines starting with # are ignored.
+# Replace or extend this with about 30 songs your friends might really pick.
+# Aim for variety so the results show failure patterns:
+#   - official music videos (major labels)
+#   - lyric videos and audio-only uploads
+#   - auto-generated "Topic" channel uploads
+#   - live performances and covers
+#   - older and obscure tracks, non-English tracks
+#   - very long tracks (DJ sets, classical, album-length uploads)
+#   - anything you suspect is region-blocked or age-restricted
+
+# Control: sample video from YouTube's IFrame API documentation
+https://www.youtube.com/watch?v=M7lc1UVf-VE
+
+# Well-known videos used in the S1 spike
+https://www.youtube.com/watch?v=dQw4w9WgXcQ
+https://www.youtube.com/watch?v=9bZkp7q19f0
+https://www.youtube.com/watch?v=kJQP7kiw5Fk
+https://www.youtube.com/watch?v=JGwWNGJdvx8
+https://www.youtube.com/watch?v=fJ9rUzIMcZQ
+
+# Add your own below (paste links from the YouTube or YouTube Music app share sheet)
+https://youtu.be/y7XZibMcyRc
+https://youtu.be/USMsgVbf8Us?si=pO4w-l3CdgPQGWR8
+https://youtu.be/cFP-YzMHZhI
+https://youtu.be/9ErEUTUjGJs
+https://youtu.be/rjWa53ZdqlA
+https://youtu.be/x7PCMLknWRU

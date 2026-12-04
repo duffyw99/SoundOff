@@ -7,3 +7,12 @@ export {
   type YouTubeParseFailure,
   type YouTubeParseResult,
 } from './youtube';
+export {
+  assessVideo,
+  parseIsoDuration,
+  type AssessOptions,
+  type VideoAssessment,
+  type VideoBlocker,
+  type VideoWarning,
+  type YouTubeVideoResource,
+} from './youtubeVideo';
