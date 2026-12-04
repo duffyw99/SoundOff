@@ -27,6 +27,10 @@ updates:
       # The runtime is Node 22 (.nvmrc, engines), so keep the type definitions on 22 too.
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+      # typescript-eslint supports TypeScript below 6.1 only, so TypeScript 7 breaks `npm ci`
+      # (see the failed Dependabot PR #20). Remove this once typescript-eslint supports TS 7.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
 
   # --- Enable once a Dockerfile exists ---
   # - package-ecosystem: "docker"
