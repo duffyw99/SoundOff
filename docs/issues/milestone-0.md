@@ -164,12 +164,14 @@ Goal: measure how often typical user-submitted links are rejected, and confirm q
 - [ ] Add `.github/workflows/deploy.yml`: triggers only on push to `main`, minimal permissions (`id-token: write`, `contents: read`), deploys to the `dev` service
 - [ ] Enable the Docker block in `.github/dependabot.yml`
 - [ ] Verify cold start time and that min instances is 0
+- [ ] Load the S1 playback page (or the app's player) from the deployed `*.run.app` URL and play the S2 sample links. This is the first test from the real production origin: embeds failed from IP-address origins in S1 and S2, so confirm they play here before treating embedding as settled.
 - [ ] Document in `docs/infra.md`
 
 **Acceptance criteria**
 - Merging to `main` deploys automatically and `GET /healthz` works at the Cloud Run URL
 - No long-lived Google credentials exist in GitHub secrets
 - A workflow run from a fork or a non-`main` branch cannot deploy
+- Videos that play on the GitHub Pages test also play from the deployed URL
 
 ---
 

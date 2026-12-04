@@ -20,12 +20,22 @@ owner". Further testing showed the cause was the **page origin**, not the videos
 | `http://localhost:5173` (desktop Firefox) | plays | play |
 | `http://127.0.0.1:5173` (desktop) | plays | error 150 |
 | `http://<LAN IP>:5173` (desktop Firefox, Android Firefox, Android Chrome) | plays | error 150 |
-| `https://<user>.github.io/SoundOff/` (HTTPS hostname) | plays | all play |
+| `http://<LAN IP>:5173` (desktop Firefox, second round, Topic uploads) | plays; one Topic upload also plays | 5 of 6 Topic uploads fail with error 150 |
+| `https://<user>.github.io/SoundOff/` (HTTPS hostname) | plays | all play. The six Topic uploads from S2 also all play (desktop Firefox: 6 of 6; Android Firefox: the 4 tried) |
 
 Conclusions:
 
-- YouTube accepted embeds from hostname-based origins (`localhost`, an HTTPS domain) and rejected
-  them from bare IP addresses. The exact rule inside YouTube is not documented here.
+- Many videos fail with error 150 when the page is served from an IP-address origin, yet play from
+  `localhost` and from an HTTPS hostname. The pattern is **not** all-or-nothing: the control video and one
+  Topic upload also played from a LAN IP. Which videos fail from an IP origin, and why, is not understood.
+  (An earlier version of this note said IP origins are rejected outright. That was too strong.)
+- On the HTTPS origin the API's `embeddable` flag matched real playback for every video tested (12 of 12
+  on desktop). On LAN-IP origins it did not (see `s2-embeddability.md`). Load order did not matter: the
+  same videos played whether they were first or last in the queue.
+- The production origin (the deployed Cloud Run `*.run.app` address) has not been tested yet. Check it in
+  M0-7 before treating embedding as settled.
+- Track start time on desktop varied from about 1 to 13 seconds after loading (phone: 1 to 3 seconds).
+  The cause (YouTube, network, or ads) is unknown. The UI needs a visible loading state.
 - Mainstream music videos **do** embed from a real HTTPS hostname, so risk R2 is smaller than
   feared. Individual videos can still be non-embeddable, so the `videos.list` check in M0-5 and the
   playback-time skip are still needed.
@@ -84,7 +94,7 @@ The page has two modes:
 
 ## Running it on your phones
 
-**Use an HTTPS hostname.** Phones on a LAN IP address (`http://192.168...`) will fail to embed music
+**Use an HTTPS hostname.** Phones on a LAN IP address (`http://192.168...`) often fail to embed music
 videos (see Findings). Two options:
 
 1. **GitHub Pages (used for this spike):** publish `web/spikes/s1-playback.html` as `index.html`
@@ -159,7 +169,11 @@ Android Firefox 160, Android 14, HTTPS page (trimmed):
   134.5s  PAGE VISIBLE. state=paused position=25.8s | hidden for 10.3s, position advanced -0.2s  => playback did NOT keep pace
 ```
 
-Android Chrome, iOS Safari, desktop, and wake-lock logs: _pending_.
+HTTPS page, desktop Firefox 161 and Android Firefox 162 (trimmed): all six Topic uploads reached
+`state: playing`, with no errors. On the phone, locking the screen again gave
+`PAGE HIDDEN` then `state: paused` within 0.1s.
+
+Android Chrome, iOS Safari, and wake-lock logs: _pending_.
 
 ## Conclusions
 

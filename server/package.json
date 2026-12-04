@@ -12,7 +12,8 @@
     "start": "tsx src/index.ts",
     "lint": "eslint .",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "spike:s2": "tsx src/spikes/s2-embeddability.ts"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",
