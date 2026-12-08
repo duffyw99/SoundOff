@@ -90,9 +90,9 @@ describe('static web app', () => {
     await app.close();
   });
 
-  it('keeps /healthz working', async () => {
+  it('keeps /api/health working', async () => {
     const app = buildApp({ staticDir: dir });
-    const res = await app.inject({ method: 'GET', url: '/healthz' });
+    const res = await app.inject({ method: 'GET', url: '/api/health' });
     expect(res.json()).toEqual({ status: 'ok' });
     await app.close();
   });
@@ -110,7 +110,7 @@ describe('without a static directory', () => {
 describe('response headers', () => {
   it('sets nosniff and a referrer policy that lets the YouTube player see the origin', async () => {
     const app = buildApp();
-    const res = await app.inject({ method: 'GET', url: '/healthz' });
+    const res = await app.inject({ method: 'GET', url: '/api/health' });
     expect(res.headers['x-content-type-options']).toBe('nosniff');
     expect(res.headers['referrer-policy']).toBe('strict-origin-when-cross-origin');
     await app.close();

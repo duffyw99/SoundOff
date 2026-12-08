@@ -52,7 +52,7 @@ Requires Node 22 (see `.nvmrc`). Run from the repository root (npm workspaces):
 
 ```sh
 npm ci                  # install exactly what package-lock.json specifies
-npm run dev             # server on :8080 and web on :5173 (web proxies /healthz and /api to the server)
+npm run dev             # server on :8080 and web on :5173 (web proxies /api to the server)
 npm run lint            # ESLint in every workspace
 npm run typecheck       # tsc --noEmit in every workspace
 npm test                # Vitest in every workspace
@@ -81,6 +81,7 @@ the built web app. Pushes to `main` deploy to the dev Cloud Run service (see `do
 8. **Avoid `search.list`.** Submissions are by pasted link; metadata comes from `videos.list`.
 9. **Stay within free tiers.** Cloud Run min instances 0, a small max-instances cap, no paid APIs.
 10. **Tokens (invite, device, recovery) are unguessable (128+ bits) and stored hashed.**
+11. **No URL paths ending in `z`** (for example `/healthz`). Cloud Run reserves some of them and answers with its own 404 before the request reaches the container. Use `/api/health`. The server refuses to register such routes.
 
 ## Scoring quick reference
 
