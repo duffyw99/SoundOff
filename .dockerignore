@@ -1,0 +1,18 @@
+# Keep the build context small and keep anything sensitive out of the image.
+.git
+.github
+.vscode
+.idea
+**/node_modules
+**/dist
+**/dev-dist
+**/coverage
+**/*.log
+.env
+.env.*
+docs
+scripts
+*.md
+*.code-workspace
+Dockerfile
+.dockerignore

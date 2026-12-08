@@ -57,12 +57,12 @@ npm run lint            # ESLint in every workspace
 npm run typecheck       # tsc --noEmit in every workspace
 npm test                # Vitest in every workspace
 npm run format:check    # Prettier check (use `npm run format` to fix)
-npm run build           # production build of the web app
+npm run build           # production build: web app (web/dist) and server bundle (server/dist/server.mjs)
 ```
 
 Run one workspace with `-w`, for example `npm test -w shared`. CI runs format check, lint,
-typecheck, and test on every PR. The server currently runs with `tsx`; a production bundle and
-Dockerfile arrive in M0-7.
+typecheck, test, and build on every PR. In development the server runs with `tsx`; in the container it is the esbuild bundle and serves
+the built web app. Pushes to `main` deploy to the dev Cloud Run service (see `docs/deploy.md`).
 
 ## Non-negotiable rules (architecture)
 

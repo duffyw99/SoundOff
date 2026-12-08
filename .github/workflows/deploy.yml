@@ -1,0 +1,94 @@
+name: Deploy (dev)
+
+# Builds the container image and deploys it to the DEV Cloud Run service.
+# Runs only for pushes to main (and manual runs from main). It never runs for pull requests, so
+# forks cannot reach it. Authentication uses Workload Identity Federation: there is no stored
+# Google credential. See docs/deploy.md for the one-time setup.
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # lets the job request a GitHub OIDC token for Workload Identity Federation
+
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
+env:
+  REGION: us-east1
+  SERVICE: soundoff-dev
+  AR_REPO: soundoff
+
+jobs:
+  deploy:
+    name: Build and deploy to dev
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Secrets live in the "dev" environment, which is limited to the main branch (docs/deploy.md).
+    environment: dev
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
+          service_account: ${{ secrets.GCP_DEPLOY_SA }}
+
+      - name: Set up gcloud
+        uses: google-github-actions/setup-gcloud@v3
+
+      - name: Build and push image
+        id: build
+        env:
+          PROJECT: ${{ secrets.GCP_PROJECT_ID }}
+        run: |
+          gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
+          IMAGE="${REGION}-docker.pkg.dev/${PROJECT}/${AR_REPO}/soundoff:${GITHUB_SHA}"
+          docker build --build-arg INCLUDE_SPIKES=true --tag "$IMAGE" .
+          docker push "$IMAGE"
+          echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy to Cloud Run
+        id: deploy
+        uses: google-github-actions/deploy-cloudrun@v3
+        with:
+          service: ${{ env.SERVICE }}
+          region: ${{ env.REGION }}
+          image: ${{ steps.build.outputs.image }}
+          flags: >-
+            --min-instances=0
+            --max-instances=2
+            --memory=512Mi
+            --cpu=1
+            --concurrency=80
+            --service-account=soundoff-run@${{ secrets.GCP_PROJECT_ID }}.iam.gserviceaccount.com
+          env_vars: |
+            NODE_ENV=production
+          secrets: |
+            YOUTUBE_API_KEY=youtube-api-key:latest
+            TOKEN_HASH_PEPPER=token-hash-pepper:latest
+            TOKEN_SIGNING_SECRET=token-signing-secret:latest
+
+      - name: Smoke test
+        env:
+          URL: ${{ steps.deploy.outputs.url }}
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' "$URL/healthz")
+          if [ "$code" = "200" ]; then
+            echo "Healthy: $URL/healthz returned 200"
+          elif [ "$code" = "403" ]; then
+            echo "::warning::Deployed, but the service is not public yet (403). Run the 'make public' step in docs/deploy.md once."
+          else
+            echo "::error::Unexpected status $code from /healthz"
+            exit 1
+          fi

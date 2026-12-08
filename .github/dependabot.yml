@@ -1,6 +1,6 @@
 # Dependabot configuration.
 # github-actions and npm (workspaces, via the root lockfile) are enabled.
-# Enable the commented Docker block when a Dockerfile is added (M0-7).
+# github-actions, npm and docker (the Dockerfile base image) are enabled.
 version: 2
 updates:
   - package-ecosystem: "github-actions"
@@ -32,10 +32,13 @@ updates:
       - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
 
-  # --- Enable once a Dockerfile exists ---
-  # - package-ecosystem: "docker"
-  #   directory: "/"
-  #   schedule:
-  #     interval: "weekly"
-  #   commit-message:
-  #     prefix: "chore(docker)"
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "chore(docker)"
+    ignore:
+      # The project targets Node 22 (.nvmrc, engines), so stay on the 22 line of the base image.
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]

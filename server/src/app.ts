@@ -1,14 +1,50 @@
-import Fastify, { type FastifyInstance } from 'fastify';
+import fastifyStatic from '@fastify/static';
+import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
 
 export interface BuildAppOptions {
-  logger?: boolean;
+  logger?: FastifyServerOptions['logger'];
+  /** Directory holding the built web app. When set, the server serves it. */
+  staticDir?: string;
 }
 
 /** Builds the Fastify app without starting it, so tests can use `app.inject()`. */
 export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
   const app = Fastify({ logger: options.logger ?? false });
 
+  // Headers for every response. The referrer policy matters: the YouTube player needs the
+  // page's origin to be sent as the referrer, so never set it to "no-referrer".
+  app.addHook('onSend', async (_request, reply) => {
+    reply.header('x-content-type-options', 'nosniff');
+    reply.header('referrer-policy', 'strict-origin-when-cross-origin');
+  });
+
   app.get('/healthz', async () => ({ status: 'ok' }));
+
+  if (options.staticDir) {
+    void app.register(fastifyStatic, {
+      root: options.staticDir,
+      cacheControl: false,
+      setHeaders(reply, filePath) {
+        // Vite fingerprints files under /assets/, so they can be cached for a year.
+        const immutable = /[\\/]assets[\\/]/.test(filePath);
+        reply.header(
+          'cache-control',
+          immutable ? 'public, max-age=31536000, immutable' : 'no-cache',
+        );
+      },
+    });
+
+    // Single-page app: browser navigations to unknown paths get index.html, but API paths and
+    // requests for missing files still return 404.
+    app.setNotFoundHandler((request, reply) => {
+      const wantsHtml = request.headers.accept?.includes('text/html') ?? false;
+      const isApi = request.url === '/api' || request.url.startsWith('/api/');
+      if (request.method === 'GET' && wantsHtml && !isApi) {
+        return reply.sendFile('index.html');
+      }
+      return reply.code(404).send({ error: 'Not Found' });
+    });
+  }
 
   return app;
 }

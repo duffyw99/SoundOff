@@ -4,6 +4,7 @@
   "version": "0.0.0",
   "type": "module",
   "dependencies": {
+    "@fastify/static": "^11.0.0",
     "@soundoff/shared": "*",
     "fastify": "^5.12.8"
   },
@@ -13,10 +14,12 @@
     "lint": "eslint .",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
-    "spike:s2": "tsx src/spikes/s2-embeddability.ts"
+    "spike:s2": "tsx src/spikes/s2-embeddability.ts",
+    "build": "node build.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",
+    "esbuild": "^0.28.2",
     "tsx": "^4.23.15"
   }
 }
