@@ -8,7 +8,7 @@ export function App() {
 
   useEffect(() => {
     let cancelled = false;
-    fetch('/healthz')
+    fetch('/api/health')
       .then((res) => (res.ok ? 'ok' : 'unreachable'))
       .catch(() => 'unreachable')
       .then((next) => {

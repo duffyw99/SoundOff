@@ -67,7 +67,7 @@ Manual GitHub settings checklist (no code).
 - [ ] ESLint and Prettier, shared config
 - [ ] Vitest for unit tests (all three packages)
 - [ ] `shared/`: placeholder export and one passing unit test (proves cross-package imports work)
-- [ ] `server/`: Fastify "hello" app with `GET /healthz`, one test
+- [ ] `server/`: Fastify "hello" app with `GET /api/health`, one test
 - [ ] `web/`: Vite + React + PWA plugin placeholder page
 - [ ] Root scripts: `lint`, `typecheck`, `test`, `dev` (runs web and server together)
 - [ ] Commit `package-lock.json` so CI's `npm ci` works
@@ -77,7 +77,7 @@ Manual GitHub settings checklist (no code).
 **Acceptance criteria**
 - Fresh clone, `npm ci`, then `npm run lint`, `npm run typecheck`, `npm test` all pass
 - The CI workflow now runs the real steps (no longer skipped) and passes
-- `npm run dev` serves the web page and `GET /healthz` locally
+- `npm run dev` serves the web page and `GET /api/health` locally
 
 ---
 
@@ -168,7 +168,7 @@ Goal: measure how often typical user-submitted links are rejected, and confirm q
 - [ ] Document in `docs/infra.md`
 
 **Acceptance criteria**
-- Merging to `main` deploys automatically and `GET /healthz` works at the Cloud Run URL
+- Merging to `main` deploys automatically and `GET /api/health` works at the Cloud Run URL
 - No long-lived Google credentials exist in GitHub secrets
 - A workflow run from a fork or a non-`main` branch cannot deploy
 - Videos that play on the GitHub Pages test also play from the deployed URL

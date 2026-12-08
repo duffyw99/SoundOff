@@ -11,6 +11,16 @@ export interface BuildAppOptions {
 export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
   const app = Fastify({ logger: options.logger ?? false });
 
+  // Guard: Cloud Run's front end reserves some URL paths that end in "z" (for example /healthz)
+  // and returns a generic 404 for them. Fail fast if a route like that is ever added.
+  app.addHook('onRoute', (route) => {
+    if (/z\/?$/i.test(route.url)) {
+      throw new Error(
+        `Route ${route.url} ends in "z", a path style Cloud Run reserves. Rename it.`,
+      );
+    }
+  });
+
   // Headers for every response. The referrer policy matters: the YouTube player needs the
   // page's origin to be sent as the referrer, so never set it to "no-referrer".
   app.addHook('onSend', async (_request, reply) => {
@@ -18,7 +28,9 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
     reply.header('referrer-policy', 'strict-origin-when-cross-origin');
   });
 
-  app.get('/healthz', async () => ({ status: 'ok' }));
+  // Health check. Do NOT name it /healthz: Cloud Run reserves some paths ending in "z" and answers
+  // them with its own 404 before the request reaches the container.
+  app.get('/api/health', async () => ({ status: 'ok' }));
 
   if (options.staticDir) {
     void app.register(fastifyStatic, {

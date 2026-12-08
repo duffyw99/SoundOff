@@ -23,6 +23,16 @@ Nothing here touches the prod project. Prod deployment comes later (Milestone 5 
 
 ## One-time setup (dev project)
 
+> **Placeholder rule.** Before you press Enter on any command in this guide, scan it for `<` and `>`. Anything
+> in angle brackets must be replaced with a real value. Google accepts a binding with a placeholder in it
+> without complaint, but it matches nothing, and the failure appears later as a permission error.
+
+> **Cloud Shell forgets shell variables** when a session times out or restarts. At the start of every session,
+> re-run the `PROJECT=`, `PROJECT_NUMBER=`, and `REPO_ID=` lines, and `echo` each one to confirm it is not
+> empty. A blank variable silently produces a wrong condition or a wrong member name. Use the **numeric**
+> repository ID (from `api.github.com/repos/<OWNER>/<REPO>`, the top-level `"id"`), **not** the `owner` ID
+> that appears further down the same page.
+
 ### 1. Collect values (keep them in a private note)
 
 - `DEV_PROJECT_ID` and its project number (Console, project selector, or the command below)
@@ -52,6 +62,31 @@ The attribute condition is the important safety control: tokens from any other r
 are rejected before they can do anything. It uses the numeric repository ID, so a renamed or
 re-created repository with the same name cannot impersonate this one.
 
+**Check what Google actually stored.** Cloud Shell forgets shell variables when a session times out, and a
+placeholder left in place or an empty `REPO_ID` produces a condition that rejects every token. Run:
+
+```sh
+gcloud config get-value project    # must be the DEV project
+gcloud iam workload-identity-pools providers describe github-oidc \
+  --location=global --workload-identity-pool=github --format='value(attributeCondition)'
+```
+
+It must print exactly (with your real numeric ID):
+
+```
+assertion.repository_id=='<NUMERIC_REPO_ID>' && assertion.ref=='refs/heads/main'
+```
+
+If it does not, fix it. Type the real values here rather than relying on shell variables:
+
+```sh
+gcloud iam workload-identity-pools providers update-oidc github-oidc \
+  --location=global --workload-identity-pool=github \
+  --attribute-condition="assertion.repository_id=='<NUMERIC_REPO_ID>' && assertion.ref=='refs/heads/main'"
+```
+
+Changes can take a minute or two to apply. Then re-run the failed workflow (Actions, the run, **Re-run all jobs**).
+
 - [x] Pool and provider created
 
 ### 3. Let the repository act as the deployer account, and give it only what it needs
@@ -63,7 +98,7 @@ RUNTIME="soundoff-run@${PROJECT}.iam.gserviceaccount.com"
 # Only workflows from this repository (already limited to main by the provider) may use the deployer:
 gcloud iam service-accounts add-iam-policy-binding $DEPLOYER \
   --role="roles/iam.workloadIdentityUser" \
-  --member="principalSet://iam.googleapis.com/projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/github/attribute.repository/<OWNER>/<REPO>"
+  --member="principalSet://iam.googleapis.com/projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/github/attribute.repository/duffyw99/SoundOff"
 
 # Deploy Cloud Run services:
 gcloud projects add-iam-policy-binding $PROJECT \
@@ -77,6 +112,18 @@ gcloud artifacts repositories add-iam-policy-binding soundoff --location=us-east
 gcloud iam service-accounts add-iam-policy-binding $RUNTIME \
   --member="serviceAccount:${DEPLOYER}" --role="roles/iam.serviceAccountUser"
 ```
+
+**Verify the first binding** (the one that lets GitHub act as the deployer):
+
+```sh
+gcloud iam service-accounts get-iam-policy $DEPLOYER
+gcloud iam workload-identity-pools describe github --location=global --format='value(name)'
+```
+
+The policy must contain `roles/iam.workloadIdentityUser` with a member that is the pool name printed by the
+second command followed by `/attribute.repository/duffyw99/SoundOff`. Capitalization matters, and the project
+part must be the project **number**, not the project ID. Also check that the `GCP_DEPLOY_SA` secret is exactly
+the deployer's email address.
 
 - [x] Four bindings applied
 
@@ -124,7 +171,7 @@ Find the service URL under **Cloud Run, soundoff-dev** (it looks like `https://s
 
 ## Verify
 
-- [ ] `https://<service-url>/healthz` returns `{"status":"ok"}`
+- [ ] `https://<service-url>/api/health` returns `{"status":"ok"}`
 - [ ] `https://<service-url>/` shows the SoundOff placeholder page, with "Server: ok"
 - [ ] A page refresh on a made-up path such as `/leagues/abc` still shows the app (single-page fallback)
 - [ ] **Scaling:** Cloud Run, the service, **Revisions** shows minimum instances 0 and maximum 2.
@@ -143,7 +190,7 @@ Find the service URL under **Cloud Run, soundoff-dev** (it looks like `https://s
 Wait about 15 minutes with no traffic so the instance scales to zero, then in PowerShell:
 
 ```powershell
-$u = "https://<service-url>/healthz"
+$u = "https://<service-url>/api/health"
 1..3 | ForEach-Object { (Measure-Command { Invoke-WebRequest $u -UseBasicParsing | Out-Null }).TotalMilliseconds }
 ```
 
@@ -174,11 +221,12 @@ Add the results to `docs/spikes/s1-playback.md` and `docs/spikes/s2-embeddabilit
 
 | Symptom | Likely cause and fix |
 | --- | --- |
-| Auth step: "unauthorized_client" or "attribute condition" error | The token did not satisfy the provider's condition. Check `REPO_ID`, and that the run is on `main`. Re-check `GCP_WIF_PROVIDER` is the full name from step 4. |
-| Auth step: "Permission 'iam.serviceAccounts.getAccessToken' denied" | The `workloadIdentityUser` binding in step 3 is missing or its `<OWNER>/<REPO>` is misspelled. |
+| Auth step: `unauthorized_client`, "rejected by the attribute condition" | Google refused the token. A run on `main` from the right repository should pass, so the stored condition is usually wrong (empty or placeholder repository ID, wrong project, or a typo). Run the `describe` command in step 2, compare the condition with the repository's real numeric ID, and fix it with `update-oidc`. Also make sure the run was a push to `main`, not a manual run from another branch. If the condition is right, check that `GCP_WIF_PROVIDER` is the full provider name printed in step 4 and belongs to the same project. |
+| `getAccessToken` denied (often during `docker push` or `gcloud auth`, after the Authenticate step succeeds) | The GitHub identity was accepted but may not act as the deployer account. Run the verify block under step 3. Typical causes: the `workloadIdentityUser` binding is missing or is on the wrong service account; the member still contains a placeholder such as `<OWNER>/<REPO>`, a project ID instead of the project number, or the wrong capitalization; the `GCP_DEPLOY_SA` secret names an account that does not exist; or a blank Cloud Shell variable produced a wrong member. Fix the binding, wait a minute or two, then re-run the failed job. |
 | `docker push` denied | The `artifactregistry.writer` binding in step 3 is missing, or the repository is in another region or project. |
 | Deploy: "Permission 'iam.serviceaccounts.actAs' denied" | The `serviceAccountUser` binding on the runtime account is missing. |
 | Deploy: secret permission error | The runtime account `soundoff-run` needs `secretmanager.secretAccessor` on each of the three secrets (`docs/infra.md`, Part 8). If the message names the *deployer*, add `roles/secretmanager.viewer` to it. |
+| Smoke test gets a Google-branded 404 for `/healthz`, with nothing in the request logs | Cloud Run reserves some paths ending in `z`, `/healthz` among them, and answers before the request reaches the container. The health check is `/api/health`. Test `/` too: if it loads, the service is fine. |
 | Deploy succeeds but the URL returns 403 | Not public yet. Run step 6. |
 | Revision fails to start | Open **Cloud Run, Logs** for the revision. A missing secret version or a typo in a secret name is the usual cause. |
 | `npm ci` fails in the image build | A dependency conflict. Reproduce locally with `npm ci` and fix it in a PR. |

@@ -83,12 +83,12 @@ jobs:
         env:
           URL: ${{ steps.deploy.outputs.url }}
         run: |
-          code=$(curl -s -o /dev/null -w '%{http_code}' "$URL/healthz")
+          code=$(curl -s -o /dev/null -w '%{http_code}' "$URL/api/health")
           if [ "$code" = "200" ]; then
-            echo "Healthy: $URL/healthz returned 200"
+            echo "Healthy: $URL/api/health returned 200"
           elif [ "$code" = "403" ]; then
             echo "::warning::Deployed, but the service is not public yet (403). Run the 'make public' step in docs/deploy.md once."
           else
-            echo "::error::Unexpected status $code from /healthz"
+            echo "::error::Unexpected status $code from /api/health"
             exit 1
           fi

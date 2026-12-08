@@ -23,7 +23,6 @@ export default defineConfig({
   server: {
     // In dev, forward API calls to the Fastify server.
     proxy: {
-      '/healthz': 'http://localhost:8080',
       '/api': 'http://localhost:8080',
     },
   },

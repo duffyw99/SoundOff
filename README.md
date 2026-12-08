@@ -30,7 +30,7 @@ Requires Node 22 (see `.nvmrc`).
 
 ```sh
 npm ci
-npm run dev      # server: http://localhost:8080/healthz, web: http://localhost:5173
+npm run dev      # server: http://localhost:8080/api/health, web: http://localhost:5173
 npm run lint && npm run typecheck && npm test
 ```
 
