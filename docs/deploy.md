@@ -167,7 +167,31 @@ gcloud run services add-iam-policy-binding soundoff-dev \
 - [ ] Public access enabled. If this is refused with an organization-policy error, your account is inside
       an organization that forbids public services. Tell me and we will plan around it.
 
-Find the service URL under **Cloud Run, soundoff-dev** (it looks like `https://soundoff-dev-xxxx-ue.a.run.app`).
+**Finding the service URL.** Any of these works:
+
+1. **Console:** make sure the project picker shows the **dev** project, open **Cloud Run**, check that the
+   **Region** filter is not hiding `us-east1`, and click **soundoff-dev**. The URL is at the top of the page.
+2. **Cloud Shell:**
+
+   ```sh
+   gcloud run services describe soundoff-dev --region=us-east1 --project=<DEV_PROJECT_ID> --format='value(status.url)'
+   ```
+
+   If it says the service was not found, `gcloud run services list --project=<DEV_PROJECT_ID>` shows what exists.
+   A service in a different project or region means the `GCP_PROJECT_ID` secret or the workflow's `REGION` is wrong.
+3. **By pattern:** `https://soundoff-dev-<PROJECT_NUMBER>.us-east1.run.app`. This is derived from Cloud Run's
+   naming pattern, so trust the console value if they differ.
+
+The workflow deliberately does not print the URL into the (public) run log.
+
+**Confirm access took effect:**
+
+```sh
+gcloud run services get-iam-policy soundoff-dev --region=us-east1 --project=<DEV_PROJECT_ID>
+```
+
+It must list `allUsers` with `roles/run.invoker`. The workflow's own smoke test runs **before** you do this
+step, so its first-run "not public yet" warning is expected and does not mean the step failed.
 
 ## Verify
 
