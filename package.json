@@ -19,7 +19,9 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm test --workspaces --if-present",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "emulator": "npx --yes firebase-tools@15.37.0 emulators:start --only firestore --project demo-soundoff",
+    "test:emulator": "npx --yes firebase-tools@15.37.0 emulators:exec --only firestore --project demo-soundoff \"npm run test -w server\""
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -1,7 +1,7 @@
 # Spike S1: YouTube IFrame playback on real devices
 
 **Issue:** M0-4 (#5) **Refs:** FR-6.2 to FR-6.5, R1, R2
-**Status:** embed-origin answered; Android Firefox background result recorded (fails); Chrome, iOS and wake-lock results pending.
+**Status:** embed-origin answered, including the deployed Cloud Run origin (works). Android Firefox background result recorded (fails). The wake lock works on Android Firefox: a full 3:52 track played with the screen on and auto-advanced. Android Chrome and iOS pending.
 
 ## Goal
 
@@ -22,6 +22,7 @@ owner". Further testing showed the cause was the **page origin**, not the videos
 | `http://<LAN IP>:5173` (desktop Firefox, Android Firefox, Android Chrome) | plays | error 150 |
 | `http://<LAN IP>:5173` (desktop Firefox, second round, Topic uploads) | plays; one Topic upload also plays | 5 of 6 Topic uploads fail with error 150 |
 | `https://<user>.github.io/SoundOff/` (HTTPS hostname) | plays | all play. The six Topic uploads from S2 also all play (desktop Firefox: 6 of 6; Android Firefox: the 4 tried) |
+| `https://<service>.a.run.app` (deployed dev service, HTTPS) | plays | all tried play, with no errors: six Topic uploads (desktop Chrome 158), and the three well-known videos tried (Android Firefox 162) |
 
 Conclusions:
 
@@ -32,8 +33,9 @@ Conclusions:
 - On the HTTPS origin the API's `embeddable` flag matched real playback for every video tested (12 of 12
   on desktop). On LAN-IP origins it did not (see `s2-embeddability.md`). Load order did not matter: the
   same videos played whether they were first or last in the queue.
-- The production origin (the deployed Cloud Run `*.run.app` address) has not been tested yet. Check it in
-  M0-7 before treating embedding as settled.
+- The production origin (the deployed Cloud Run `*.run.app` address, HTTPS) **works**. Every video tried
+  played with no error 150: the six Topic uploads on desktop Chrome, and the control video plus three
+  well-known videos on Android Firefox. Not yet tried there: two of the five well-known videos on the phone.
 - Track start time on desktop varied from about 1 to 13 seconds after loading (phone: 1 to 3 seconds).
   The cause (YouTube, network, or ads) is unknown. The UI needs a visible loading state.
 - Mainstream music videos **do** embed from a real HTTPS hostname, so risk R2 is smaller than
@@ -74,7 +76,22 @@ Google's privacy policy. Add this to the requirements (NFR-3).
 ### Mitigation under test: Screen Wake Lock
 
 Because the screen must stay on, the page has a "Keep screen awake while playing" option using the
-Screen Wake Lock API. It needs a secure context (HTTPS) and browser support. Untested so far.
+Screen Wake Lock API. It needs a secure context (HTTPS) and browser support.
+
+First result (deployed HTTPS origin): the lock was **acquired** whenever playback started and **released**
+when it paused, on both desktop Chrome 158 and Android Firefox 162, so the API is available and permitted.
+The browser also releases it automatically when the page is hidden (screen lock, app switch), as expected.
+**Result of the screen-on test (Android Firefox 162, deployed HTTPS origin):** one full 3:52 track played from
+14.7s to 245.9s (about 231 seconds) with the position advancing exactly 5.0s per 5s tick, and **no
+`PAGE HIDDEN` event and no pause**, then the queue auto-advanced to the next track, which started 0.8s later
+with the lock re-acquired. In every earlier test, locking the screen produced `PAGE HIDDEN` and a pause, so the
+lock appears to have held the screen on. **Caveat:** the phone's screen-timeout setting during the test was not
+recorded. If it was longer than about 4 minutes, or the phone was set to stay awake, the result proves less.
+A clean comparison: set the timeout to 30 seconds, untick "Keep screen awake", play, and confirm it pauses
+within about a minute.
+
+**Still untested:** Android Chrome, iOS Safari (including an installed home-screen app), and Android battery-saver
+mode, which on some versions refuses wake-lock requests. The app must detect a refused or unsupported lock and say so.
 
 ## The test page
 
@@ -140,6 +157,8 @@ playing and the log verdict says so.
 | Platform | Starts on tap | Auto-advance | Screen lock continues | Switch app continues | Switch tab continues | Error skip | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Android Firefox 160 (browser tab, HTTPS) | PASS | not recorded | FAIL (paused) | FAIL (paused) | FAIL (paused) | PASS (skipped failing track) | Android 14. Wake lock untested. |
+| Android Firefox 162 (browser tab, deployed HTTPS) | PASS | PASS (auto-advanced after a full track, 0.8s gap) | FAIL (paused) | FAIL (paused) | not tested | PASS (no errors on any track) | Re-confirms the 160 result on the production origin. With the wake lock, a full 3:52 track played with the screen on. |
+| Desktop Chrome 158 (deployed HTTPS) | PASS (6 of 6 tracks, about 0.5 to 1s to start) | not recorded | N/A | N/A | not tested | no failing tracks to test | Wake lock acquired and released with play and pause. |
 | iOS Safari (browser tab) | TBD | TBD | TBD | TBD | TBD | TBD | |
 | iOS home-screen app | TBD | TBD | TBD | TBD | TBD | TBD | |
 | Android Chrome (browser tab) | TBD | TBD | TBD | TBD | TBD | TBD | |
@@ -173,7 +192,17 @@ HTTPS page, desktop Firefox 161 and Android Firefox 162 (trimmed): all six Topic
 `state: playing`, with no errors. On the phone, locking the screen again gave
 `PAGE HIDDEN` then `state: paused` within 0.1s.
 
-Android Chrome, iOS Safari, and wake-lock logs: _pending_.
+Deployed HTTPS origin (trimmed): desktop Chrome 158 played all six Topic uploads, each reaching
+`state: playing` within about a second, with `wakeLock: acquired` and `released` following play and pause.
+Android Firefox 162 played the control and three well-known videos (the first track took about 8s to start,
+later ones about 1s). Locking the screen and switching apps each produced `PAGE HIDDEN`, then
+`wakeLock: released` and `state: paused` within 0.1s.
+
+Wake-lock run, Android Firefox 162 (trimmed): `wakeLock: acquired` at 14.7s, 5s ticks with position advancing
+5.0s each from 0.3s to 230.2s, `state: ended` at 245.9s, `track ended; auto-advancing`, next track `playing` at
+246.7s with `wakeLock: acquired`. No `PAGE HIDDEN` anywhere in the run.
+
+Android Chrome, iOS Safari, and a timeout-controlled wake-lock comparison: _pending_.
 
 ## Conclusions
 
@@ -182,7 +211,7 @@ _Provisional, from Android Firefox only. Update after Chrome, iOS and wake-lock 
 - Embedded playback pauses whenever the page is hidden (screen lock, app switch, tab switch), and
   background play is not allowed for API clients anyway. Plan for **foreground, screen-on listening**.
 - Music videos embed fine from a real HTTPS hostname; per-video exceptions still need handling.
-- Open: do Chrome and iOS behave the same? Does the wake lock keep the screen on and music playing?
+- Embedding is confirmed on the deployed origin. Open: do Android Chrome and iOS behave the same on lock and app switch? The wake lock held the screen on for a full track on Android Firefox; confirm with a recorded screen-timeout setting and on Chrome and iOS.
 
 - Does in-app playback survive screen lock and app switching on iOS? On Android?
 - Is Our queue or Native playlist more reliable?
@@ -199,7 +228,7 @@ _Provisional, from Android Firefox only. Update after Chrome, iOS and wake-lock 
 
 Embedding itself is no longer the main concern (see Findings). **Provisional decision:** the "fails
 when hidden" rows apply. Position the game as "listen with the screen on" (natural, since voting happens
-in the app while listening), use the wake lock if it tests well, and keep "Open on YouTube" per track.
+in the app while listening), use the wake lock (it tested well on Android Firefox), and keep "Open on YouTube" per track.
 Whether to move the host-only YouTube playlist export into v1, for listening away from the app, is
 the open call for M0-9.
 

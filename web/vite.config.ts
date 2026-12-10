@@ -22,7 +22,7 @@ export default defineConfig({
         // By default the service worker answers every page navigation with the cached app shell.
         // These paths are served by the server (API responses, standalone test pages), so they
         // must always go to the network.
-        navigateFallbackDenylist: [/^\/api\//, /^\/spikes\//],
+        navigateFallbackDenylist: [/^\/api\//, /^\/internal\//, /^\/spikes\//],
       },
     }),
   ],

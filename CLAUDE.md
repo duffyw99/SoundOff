@@ -57,6 +57,8 @@ npm run lint            # ESLint in every workspace
 npm run typecheck       # tsc --noEmit in every workspace
 npm test                # Vitest in every workspace
 npm run format:check    # Prettier check (use `npm run format` to fix)
+npm run emulator        # Firestore emulator on 127.0.0.1:8081 (needs Java 21+)
+npm run test:emulator   # server tests, including the emulator-only ones
 npm run build           # production build: web app (web/dist) and server bundle (server/dist/server.mjs)
 ```
 
@@ -82,6 +84,8 @@ the built web app. Pushes to `main` deploy to the dev Cloud Run service (see `do
 9. **Stay within free tiers.** Cloud Run min instances 0, a small max-instances cap, no paid APIs.
 10. **Tokens (invite, device, recovery) are unguessable (128+ bits) and stored hashed.**
 11. **No URL paths ending in `z`** (for example `/healthz`). Cloud Run reserves some of them and answers with its own 404 before the request reaches the container. Use `/api/health`. The server refuses to register such routes.
+12. **Internal endpoints verify the caller.** `/internal/*` accepts only Google-signed ID tokens issued for this service's URL and for the expected service account. The unauthenticated bypass works only when `NODE_ENV=development`, and the server refuses to start if it is enabled anywhere else. Unconfigured means closed (503), never open.
+13. **Database code goes through the `Db` interface** (`server/src/db`). New persistence behaviour gets tests in the shared contract suites, which run against the in-memory model and the Firestore emulator. Transaction callbacks must do all reads before writes and have no side effects, because they can run more than once.
 
 ## Scoring quick reference
 

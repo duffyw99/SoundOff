@@ -74,6 +74,8 @@ jobs:
             --service-account=soundoff-run@${{ secrets.GCP_PROJECT_ID }}.iam.gserviceaccount.com
           env_vars: |
             NODE_ENV=production
+            INTERNAL_TICK_AUDIENCE=${{ secrets.TICK_AUDIENCE }}
+            INTERNAL_TICK_CALLER=soundoff-scheduler@${{ secrets.GCP_PROJECT_ID }}.iam.gserviceaccount.com
           secrets: |
             YOUTUBE_API_KEY=youtube-api-key:latest
             TOKEN_HASH_PEPPER=token-hash-pepper:latest

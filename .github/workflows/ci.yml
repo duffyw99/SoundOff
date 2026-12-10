@@ -87,3 +87,33 @@ jobs:
         uses: gitleaks/gitleaks-action@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  emulator-tests:
+    name: Emulator tests (Firestore)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      # The Firestore emulator is a Java program. Java 21 satisfies every firebase-tools version.
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Starts the emulator, runs the server tests (including the ones that skip without it), stops it.
+      - name: Run tests against the Firestore emulator
+        run: npm run test:emulator
