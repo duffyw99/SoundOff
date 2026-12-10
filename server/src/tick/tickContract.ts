@@ -53,12 +53,22 @@ export function tickContract(makeFreshDb: () => Db): void {
       expect((await db.get<TickState>(TICK_DOC_PATH))?.count).toBe(1);
     });
 
-    it('counts one change per slot when ticks for several slots overlap', async () => {
+    it('stays consistent when ticks for several slots overlap', async () => {
       const db = makeFreshDb();
       const times = [0, 10_000, TICK_INTERVAL_MS, TICK_INTERVAL_MS + 5_000, 2 * TICK_INTERVAL_MS];
       const results = await Promise.all(times.map((t) => processTick(db, at(t))));
-      expect(results.filter((r) => r.changed)).toHaveLength(3);
-      expect((await db.get<TickState>(TICK_DOC_PATH))?.count).toBe(3);
+      const changed = results.filter((r) => r.changed);
+
+      // How many ticks change anything depends on commit order: if the newest slot commits first,
+      // the older ones arrive stale and are ignored. So only the invariants are asserted.
+      const slots = changed.map((r) => r.slot);
+      expect(new Set(slots).size).toBe(slots.length); // at most one change per slot
+      expect(changed.length).toBeGreaterThanOrEqual(1);
+      expect(changed.length).toBeLessThanOrEqual(3);
+
+      const stored = await db.get<TickState>(TICK_DOC_PATH);
+      expect(stored?.slot).toBe(Math.floor(at(2 * TICK_INTERVAL_MS).getTime() / TICK_INTERVAL_MS)); // the newest slot always wins
+      expect(stored?.count).toBe(changed.length); // the counter matches the reported changes
     });
   });
 }
