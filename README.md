@@ -34,8 +34,44 @@ npm run dev      # server: http://localhost:8080/api/health, web: http://localho
 npm run lint && npm run typecheck && npm test
 ```
 
-The server reads `PORT` (default 8080). Copy `.env.example` to `.env` for future
-configuration; never commit `.env`. See `CLAUDE.md` for all commands and conventions.
+Copy `.env.example` to `.env` (it is git-ignored; never commit it). In development the server loads it
+automatically. `PORT` defaults to 8080. See `CLAUDE.md` for all commands and conventions.
+
+### Firestore emulator
+
+Plain `npm test` needs no emulator: the database tests run against an in-memory model. To also run them
+against the real Firestore emulator, install **Java 21 or newer** (Windows: `winget install EclipseAdoptium.Temurin.21.JDK`),
+then:
+
+```sh
+npm run test:emulator   # starts the emulator, runs the server tests (including the emulator-only ones), stops it
+npm run emulator        # or start it yourself on 127.0.0.1:8081 and leave it running
+```
+
+The first run downloads the emulator. It uses a `demo-` project, so no real Google project is touched. CI
+runs `npm run test:emulator` on every pull request.
+
+### Trying the scheduled tick locally
+
+With the emulator running (`npm run emulator`) and these in your `.env`:
+
+```
+NODE_ENV=development
+ALLOW_UNAUTHENTICATED_TICK=true
+FIRESTORE_EMULATOR_HOST=127.0.0.1:8081
+GOOGLE_CLOUD_PROJECT=demo-soundoff
+```
+
+start `npm run dev` and call the endpoint:
+
+```sh
+curl.exe -s -X POST http://localhost:8080/internal/tick
+# first call:   {"ok":true,"changed":true,"count":1,"slot":...}
+# repeat call:  {"ok":true,"changed":false,"count":1,"slot":...}   (same 5-minute window)
+```
+
+The server refuses to start with `ALLOW_UNAUTHENTICATED_TICK=true` unless `NODE_ENV=development`. Setting up
+the real scheduler is covered in `docs/scheduler.md`.
 
 ## Secret scanning
 

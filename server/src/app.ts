@@ -1,10 +1,13 @@
 import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
+import { tickRoutes, type TickRoutesOptions } from './tick/routes';
 
 export interface BuildAppOptions {
   logger?: FastifyServerOptions['logger'];
   /** Directory holding the built web app. When set, the server serves it. */
   staticDir?: string;
+  /** When set, registers POST /internal/tick (called by Cloud Scheduler). */
+  tick?: TickRoutesOptions;
 }
 
 /** Builds the Fastify app without starting it, so tests can use `app.inject()`. */
@@ -32,6 +35,10 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
   // them with its own 404 before the request reaches the container.
   app.get('/api/health', async () => ({ status: 'ok' }));
 
+  if (options.tick) {
+    void app.register(tickRoutes, options.tick);
+  }
+
   if (options.staticDir) {
     void app.register(fastifyStatic, {
       root: options.staticDir,
@@ -50,7 +57,9 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
     // requests for missing files still return 404.
     app.setNotFoundHandler((request, reply) => {
       const wantsHtml = request.headers.accept?.includes('text/html') ?? false;
-      const isApi = request.url === '/api' || request.url.startsWith('/api/');
+      const isApi = ['/api', '/internal'].some(
+        (prefix) => request.url === prefix || request.url.startsWith(`${prefix}/`),
+      );
       if (request.method === 'GET' && wantsHtml && !isApi) {
         return reply.sendFile('index.html');
       }

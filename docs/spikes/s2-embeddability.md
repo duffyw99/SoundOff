@@ -1,7 +1,7 @@
 # Spike S2: Embeddability and metadata via `videos.list`
 
 **Issue:** M0-5 (#6) **Refs:** FR-5.2, FR-5.3, FR-5.9, NFR-4, R2, R3
-**Status:** first run (12 videos) and HTTPS cross-check done; flag matched playback. More varied samples needed, and the deployed origin still to test.
+**Status:** first run (12 videos), HTTPS cross-check and deployed-origin check done; the flag matched playback. More varied samples still needed.
 
 ## Goal
 
@@ -96,8 +96,9 @@ videos. The exact rule behind the IP-origin failures is unknown.
 
 **Still open:**
 
-- Test from the deployed Cloud Run origin (`*.run.app`) in M0-7. It is a hostname over HTTPS, so it should
-  behave like GitHub Pages, but it has not been tested.
+- ~~Test from the deployed Cloud Run origin~~ **Done.** On the deployed `*.run.app` HTTPS origin, the six Topic
+  uploads all played on desktop Chrome, and the control plus three well-known videos played on Android
+  Firefox, with no error 150. The API flag matched playback there too.
 - The sample contained **no** genuinely non-embeddable video, so there is no real failure rate yet and no
   real example of the rejection message. Add about 20 more varied picks (ideally real picks from your
   friends via the share sheet) and rerun, including songs likely to be restricted.
