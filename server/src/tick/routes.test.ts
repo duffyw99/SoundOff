@@ -119,7 +119,12 @@ describe('POST /internal/tick', () => {
   });
 
   describe('when the database misbehaves', () => {
-    const noWrites = { get: async () => undefined, set: async () => undefined };
+    const noWrites = {
+      get: async () => undefined,
+      set: async () => undefined,
+      delete: async () => undefined,
+      list: async () => [],
+    };
     const authed = { authorization: 'Bearer good' };
     const settings = { bypass: false, audience: 'https://svc', callerEmail: CALLER };
 

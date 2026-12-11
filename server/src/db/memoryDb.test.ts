@@ -37,6 +37,22 @@ describe('MemoryDb', () => {
       await expect(always()).rejects.toThrow('too much contention');
     });
 
+    it('notices a conflict even when the other transaction deleted the document', async () => {
+      const db = new MemoryDb();
+      await db.set('t/doc', { count: 1 });
+      let runs = 0;
+      const slow = db.transact(async (tx) => {
+        runs += 1;
+        const current = await tx.get('t/doc');
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        tx.set('t/doc', { seen: Boolean(current) });
+      });
+      await db.delete('t/doc'); // lands while the slow transaction is still running
+      await slow;
+      expect(runs).toBe(2);
+      expect(await db.get('t/doc')).toEqual({ seen: false });
+    });
+
     it('rejects a read after a write, as Firestore does', async () => {
       const db = new MemoryDb();
       await expect(

@@ -1,5 +1,5 @@
 import { Firestore } from '@google-cloud/firestore';
-import type { Db, DocData, DocTx } from './db';
+import type { Db, DocData, DocTx, ListedDoc } from './db';
 
 /**
  * Creates the Firestore client. On Cloud Run the project and credentials come from the
@@ -31,6 +31,15 @@ export class FirestoreDb implements Db {
     await this.firestore.doc(path).set(data);
   }
 
+  async delete(path: string): Promise<void> {
+    await this.firestore.doc(path).delete();
+  }
+
+  async list<T extends DocData>(collectionPath: string): Promise<ListedDoc<T>[]> {
+    const snapshot = await this.firestore.collection(collectionPath).get();
+    return snapshot.docs.map((doc) => ({ id: doc.id, data: doc.data() as T }));
+  }
+
   async transact<T>(fn: (tx: DocTx) => Promise<T>): Promise<T> {
     return this.firestore.runTransaction(
       async (transaction) =>
@@ -41,6 +50,9 @@ export class FirestoreDb implements Db {
           },
           set: (path, data) => {
             transaction.set(this.firestore.doc(path), data);
+          },
+          delete: (path) => {
+            transaction.delete(this.firestore.doc(path));
           },
         }),
       { maxAttempts: this.maxAttempts },

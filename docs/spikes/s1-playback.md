@@ -1,7 +1,7 @@
 # Spike S1: YouTube IFrame playback on real devices
 
 **Issue:** M0-4 (#5) **Refs:** FR-6.2 to FR-6.5, R1, R2
-**Status:** embed-origin answered, including the deployed Cloud Run origin (works). Android Firefox background result recorded (fails). The wake lock works on Android Firefox: a full 3:52 track played with the screen on and auto-advanced. Android Chrome and iOS pending.
+**Status:** answered for the decision (see `m0-decision.md`). Embed-origin answered, including the deployed Cloud Run origin (works). Android Firefox background result recorded (fails). The wake lock works on Android Firefox: with a 1-minute screen timeout, a full 3:52 track played with the screen on and auto-advanced. Android Chrome and iOS pending.
 
 ## Goal
 
@@ -85,10 +85,10 @@ The browser also releases it automatically when the page is hidden (screen lock,
 14.7s to 245.9s (about 231 seconds) with the position advancing exactly 5.0s per 5s tick, and **no
 `PAGE HIDDEN` event and no pause**, then the queue auto-advanced to the next track, which started 0.8s later
 with the lock re-acquired. In every earlier test, locking the screen produced `PAGE HIDDEN` and a pause, so the
-lock appears to have held the screen on. **Caveat:** the phone's screen-timeout setting during the test was not
-recorded. If it was longer than about 4 minutes, or the phone was set to stay awake, the result proves less.
-A clean comparison: set the timeout to 30 seconds, untick "Keep screen awake", play, and confirm it pauses
-within about a minute.
+lock appears to have held the screen on. **Confirmed:** the phone's screen timeout was set to **1 minute**, and playback continued for about 231 seconds
+with the screen on. Without the lock, the screen would have turned off about a minute in, hiding the page and
+pausing playback, as in every earlier test. So the wake lock held the screen on. (A comparison run with
+"Keep screen awake" unticked would show the pause directly, but it is no longer needed for the decision.)
 
 **Still untested:** Android Chrome, iOS Safari (including an installed home-screen app), and Android battery-saver
 mode, which on some versions refuses wake-lock requests. The app must detect a refused or unsupported lock and say so.
@@ -198,11 +198,11 @@ Android Firefox 162 played the control and three well-known videos (the first tr
 later ones about 1s). Locking the screen and switching apps each produced `PAGE HIDDEN`, then
 `wakeLock: released` and `state: paused` within 0.1s.
 
-Wake-lock run, Android Firefox 162 (trimmed): `wakeLock: acquired` at 14.7s, 5s ticks with position advancing
+Wake-lock run, Android Firefox 162, screen timeout 1 minute (trimmed): `wakeLock: acquired` at 14.7s, 5s ticks with position advancing
 5.0s each from 0.3s to 230.2s, `state: ended` at 245.9s, `track ended; auto-advancing`, next track `playing` at
 246.7s with `wakeLock: acquired`. No `PAGE HIDDEN` anywhere in the run.
 
-Android Chrome, iOS Safari, and a timeout-controlled wake-lock comparison: _pending_.
+Android Chrome, iOS Safari, and an unticked wake-lock comparison (optional): _pending_.
 
 ## Conclusions
 
@@ -211,7 +211,7 @@ _Provisional, from Android Firefox only. Update after Chrome, iOS and wake-lock 
 - Embedded playback pauses whenever the page is hidden (screen lock, app switch, tab switch), and
   background play is not allowed for API clients anyway. Plan for **foreground, screen-on listening**.
 - Music videos embed fine from a real HTTPS hostname; per-video exceptions still need handling.
-- Embedding is confirmed on the deployed origin. Open: do Android Chrome and iOS behave the same on lock and app switch? The wake lock held the screen on for a full track on Android Firefox; confirm with a recorded screen-timeout setting and on Chrome and iOS.
+- Embedding is confirmed on the deployed origin. Open: do Android Chrome and iOS behave the same on lock and app switch? The wake lock held the screen on for a full track with a 1-minute timeout on Android Firefox; confirm on Chrome and iOS.
 
 - Does in-app playback survive screen lock and app switching on iOS? On Android?
 - Is Our queue or Native playlist more reliable?
@@ -228,7 +228,7 @@ _Provisional, from Android Firefox only. Update after Chrome, iOS and wake-lock 
 
 Embedding itself is no longer the main concern (see Findings). **Provisional decision:** the "fails
 when hidden" rows apply. Position the game as "listen with the screen on" (natural, since voting happens
-in the app while listening), use the wake lock (it tested well on Android Firefox), and keep "Open on YouTube" per track.
+in the app while listening), use the wake lock (confirmed on Android Firefox), and keep "Open on YouTube" per track.
 Whether to move the host-only YouTube playlist export into v1, for listening away from the app, is
 the open call for M0-9.
 

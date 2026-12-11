@@ -86,6 +86,9 @@ the built web app. Pushes to `main` deploy to the dev Cloud Run service (see `do
 11. **No URL paths ending in `z`** (for example `/healthz`). Cloud Run reserves some of them and answers with its own 404 before the request reaches the container. Use `/api/health`. The server refuses to register such routes.
 12. **Internal endpoints verify the caller.** `/internal/*` accepts only Google-signed ID tokens issued for this service's URL and for the expected service account. The unauthenticated bypass works only when `NODE_ENV=development`, and the server refuses to start if it is enabled anywhere else. Unconfigured means closed (503), never open.
 13. **Database code goes through the `Db` interface** (`server/src/db`). New persistence behaviour gets tests in the shared contract suites, which run against the in-memory model and the Firestore emulator. Transaction callbacks must do all reads before writes and have no side effects, because they can run more than once.
+14. **Sessions are a device-token cookie and nothing else.** The cookie is `HttpOnly`, `SameSite=Lax`, and `Secure` in production. Only an HMAC hash of any device or recovery token is stored. Never log, return, or store a plaintext token, except to show a new recovery token once.
+15. **Join requests never grant access.** Only an admin's approval creates a membership. Anything about a league (its members, rounds, settings) must answer "not found" to people who are not members, so a league's existence is not revealed. Expiry is always decided with `isJoinRequestExpired`, never by hand.
+16. **Everything under `/api` needs a signed-in user except the listed public routes** (`/setup`, `/invites/...`, `/recover`, `/health`). Authorization lives in the domain functions (`requireMember`, `requireAdmin`), not only in the routes.
 
 ## Scoring quick reference
 
