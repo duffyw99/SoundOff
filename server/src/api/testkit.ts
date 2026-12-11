@@ -1,10 +1,15 @@
 import type { LightMyRequestResponse } from 'fastify';
+import { randomToken } from '../auth/tokens';
 import { buildApp } from '../app';
 import { makeHarness } from '../domain/testkit';
 import type { ApiOptions } from './options';
 import { DEVICE_COOKIE } from './session';
 
-export const SETUP_TOKEN = 'correct-horse-battery-staple-123';
+/**
+ * A setup code made fresh for each test run. It is generated, not written out, so that no
+ * credential-looking text lives in the repository for secret scanners to flag.
+ */
+export const SETUP_TOKEN = randomToken(18);
 
 export interface ApiResult {
   status: number;
