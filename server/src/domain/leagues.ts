@@ -1,0 +1,153 @@
+import {
+  normalizeLeagueName,
+  resolveLeagueSettings,
+  type LeagueSettings,
+  type LeagueView,
+} from '@soundoff/shared';
+import { TOKEN_FORMAT } from '../auth/tokens';
+import type { Ctx } from './context';
+import type { InviteDoc, LeagueDoc, MemberDoc, MembershipDoc } from './docs';
+import { DomainError } from './errors';
+import { assertLeagueId, requireAdmin, requireMember } from './access';
+import { paths } from './paths';
+import type { SignedInUser } from './users';
+
+function cleanName(input: unknown): string {
+  if (typeof input !== 'string') throw new DomainError('invalid', 'A league name is required.');
+  const result = normalizeLeagueName(input);
+  if (result.ok) return result.value;
+  const messages = {
+    empty: 'A league name is required.',
+    'too-long': 'That league name is too long.',
+    'invalid-characters': 'That league name has characters that are not allowed.',
+  } as const;
+  throw new DomainError('invalid', messages[result.reason]);
+}
+
+function cleanSettings(input: unknown, base?: LeagueSettings): LeagueSettings {
+  const result = resolveLeagueSettings(input, base);
+  if (!result.ok)
+    throw new DomainError('invalid', `Invalid settings: ${result.errors.join('; ')}.`);
+  return result.value;
+}
+
+function toView(
+  leagueId: string,
+  league: LeagueDoc,
+  member: MemberDoc,
+  includeInvite: boolean,
+): LeagueView {
+  const view: LeagueView = {
+    id: leagueId,
+    name: league.name,
+    role: member.role,
+    createdAt: league.createdAt,
+    settings: league.settings,
+  };
+  if (includeInvite) view.inviteToken = league.inviteToken;
+  return view;
+}
+
+const isAdminRole = (role: MemberDoc['role']) => role === 'owner' || role === 'admin';
+
+/** Creates a league. The creator becomes its owner, and a first invite link is made. */
+export async function createLeague(
+  ctx: Ctx,
+  creator: SignedInUser,
+  input: { name: unknown; settings?: unknown },
+): Promise<LeagueView> {
+  const name = cleanName(input.name);
+  const settings = cleanSettings(input.settings);
+  const leagueId = `l_${ctx.token(16)}`;
+  const inviteToken = ctx.token(16);
+  const createdAt = ctx.now().toISOString();
+
+  const league: LeagueDoc = { name, createdAt, createdBy: creator.id, inviteToken, settings };
+  const member: MemberDoc = {
+    role: 'owner',
+    displayName: creator.displayName,
+    joinedAt: createdAt,
+  };
+
+  await ctx.db.transact(async (tx) => {
+    tx.set(paths.league(leagueId), league);
+    tx.set(paths.invite(inviteToken), { leagueId } satisfies InviteDoc);
+    tx.set(paths.member(leagueId, creator.id), member);
+    tx.set(paths.membership(creator.id, leagueId), { joinedAt: createdAt } satisfies MembershipDoc);
+  });
+  return toView(leagueId, league, member, true);
+}
+
+/** A league as one of its members sees it. The invite link is included for admins only. */
+export async function getLeague(ctx: Ctx, userId: string, leagueId: string): Promise<LeagueView> {
+  const member = await requireMember(ctx.db, leagueId, userId);
+  const league = await ctx.db.get<LeagueDoc>(paths.league(leagueId));
+  if (!league) throw new DomainError('not-found', 'League not found.');
+  return toView(leagueId, league, member, isAdminRole(member.role));
+}
+
+/** Renames a league and/or changes its settings. Admins only. */
+export async function updateLeague(
+  ctx: Ctx,
+  userId: string,
+  leagueId: string,
+  patch: { name?: unknown; settings?: unknown },
+): Promise<LeagueView> {
+  if (patch.name === undefined && patch.settings === undefined) {
+    throw new DomainError('invalid', 'Nothing to change.');
+  }
+  const name = patch.name === undefined ? undefined : cleanName(patch.name);
+
+  return ctx.db.transact(async (tx) => {
+    const member = await requireAdmin(tx, leagueId, userId);
+    const league = await tx.get<LeagueDoc>(paths.league(leagueId));
+    if (!league) throw new DomainError('not-found', 'League not found.');
+
+    const updated: LeagueDoc = {
+      ...league,
+      name: name ?? league.name,
+      settings:
+        patch.settings === undefined
+          ? league.settings
+          : cleanSettings(patch.settings, league.settings),
+    };
+    tx.set(paths.league(leagueId), updated);
+    return toView(leagueId, updated, member, true);
+  });
+}
+
+/**
+ * Replaces the invite link ("regenerate", which also turns a revoked link back on) or turns it
+ * off ("revoke"). The old link stops working immediately. Returns the new token, or null.
+ */
+export async function changeInvite(
+  ctx: Ctx,
+  userId: string,
+  leagueId: string,
+  action: 'regenerate' | 'revoke',
+): Promise<string | null> {
+  const newToken = action === 'regenerate' ? ctx.token(16) : null;
+  await ctx.db.transact(async (tx) => {
+    await requireAdmin(tx, leagueId, userId);
+    const league = await tx.get<LeagueDoc>(paths.league(leagueId));
+    if (!league) throw new DomainError('not-found', 'League not found.');
+
+    if (league.inviteToken) tx.delete(paths.invite(league.inviteToken));
+    if (newToken) tx.set(paths.invite(newToken), { leagueId } satisfies InviteDoc);
+    tx.set(paths.league(leagueId), { ...league, inviteToken: newToken } satisfies LeagueDoc);
+  });
+  return newToken;
+}
+
+/** What a stranger holding an invite link may learn: only the league's name. */
+export async function getInvite(ctx: Ctx, token: string): Promise<{ leagueName: string }> {
+  const notFound = new DomainError('not-found', 'This invite link is not valid.');
+  if (!TOKEN_FORMAT.test(token)) throw notFound;
+  const invite = await ctx.db.get<InviteDoc>(paths.invite(token));
+  if (!invite) throw notFound;
+  const league = await ctx.db.get<LeagueDoc>(paths.league(invite.leagueId));
+  if (!league) throw notFound;
+  return { leagueName: league.name };
+}
+
+export { assertLeagueId };
