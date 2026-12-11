@@ -1,8 +1,13 @@
 import { existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { loadApiConfig } from './api/config';
+import { randomToken } from './auth/tokens';
 import { buildApp } from './app';
+import type { Db } from './db/db';
 import { FirestoreDb, createFirestore } from './db/firestoreDb';
+import { MemoryDb } from './db/memoryDb';
+import { selectDatabase } from './db/select';
 import { findDevEnvFile } from './env';
 import { cloudLoggerOptions } from './logging';
 import { createGoogleVerifier, createTickAuthorizer, loadTickAuthSettings } from './tick/auth';
@@ -27,13 +32,35 @@ const tickVerifier = tickSettings.audience
   ? createGoogleVerifier(tickSettings.audience)
   : undefined;
 
-const db = new FirestoreDb(createFirestore(process.env.GOOGLE_CLOUD_PROJECT));
+const databaseKind = selectDatabase(process.env);
+const db: Db =
+  databaseKind === 'memory'
+    ? new MemoryDb()
+    : new FirestoreDb(createFirestore(process.env.GOOGLE_CLOUD_PROJECT));
+
+// Throws (so the server does not start) if a required secret is missing in production.
+const apiConfig = loadApiConfig(process.env);
 
 const app = buildApp({
   logger: cloudLoggerOptions(process.env.LOG_LEVEL ?? 'info'),
   ...(existsSync(staticDir) ? { staticDir } : {}),
+  trustProxy: apiConfig.trustProxy,
+  api: {
+    ctx: { db, now: () => new Date(), token: randomToken, pepper: apiConfig.pepper },
+    leagueCreation: apiConfig.leagueCreation,
+    ownerSetupToken: apiConfig.ownerSetupToken,
+    secureCookies: apiConfig.secureCookies,
+  },
   tick: { db, authorize: createTickAuthorizer(tickSettings, tickVerifier) },
 });
+
+if (databaseKind === 'memory') {
+  app.log.warn('Using the in-memory database: all data is lost when the server stops.');
+}
+for (const warning of apiConfig.warnings) app.log.warn(warning);
+if (!apiConfig.ownerSetupToken) {
+  app.log.info('OWNER_SETUP_TOKEN is not set: the one-time owner setup endpoint is disabled.');
+}
 
 if (tickSettings.bypass) {
   app.log.warn('Tick authentication is DISABLED (development only).');

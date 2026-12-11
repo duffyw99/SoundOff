@@ -42,11 +42,12 @@ derived from the project ID. The audience is your service URL.
 - [ ] Call the endpoint without a token (PowerShell, using the real `curl.exe`):
 
 ```powershell
-curl.exe -s -o NUL -w "%{http_code}`n" -X POST <SERVICE_URL>/internal/tick
+curl.exe -s -o NUL -w "%{http_code}`n" -X POST -d "" <SERVICE_URL>/internal/tick
 ```
 
-It must print **401**. A **503** means the two variables are missing (step 1 or the deploy). A **404** or an HTML
-page means the new revision is not live yet.
+It must print **401**. The `-d ""` matters: without a body, curl sends no `Content-Length` header and Google's
+front end answers **411 Length Required** before the request reaches the app. A **503** means the two variables are
+missing (step 1 or the deploy). A **404** or an HTML page means the new revision is not live yet.
 
 ### 3. Measure the cold start BEFORE creating the job
 
@@ -91,6 +92,27 @@ gcloud logging read 'resource.type="cloud_run_revision" AND jsonPayload.message=
 - [ ] After about 15 minutes the count has grown by roughly one per 5 minutes
 - [ ] Unauthenticated and forged calls still give 401 (step 2's command)
 
+## Results (dev, verified 2026-12-10)
+
+Log lines for `tick processed` (time in UTC, `changed`, `count`), from the verification step:
+
+| Time | changed | count | What it was |
+| --- | --- | --- | --- |
+| 02:44:41 | true | 1 | manual run |
+| 02:45:05 | true | 2 | **scheduled** tick, new 5-minute window |
+| 02:47:25 | false | 2 | manual re-run in the same window, ignored |
+| 02:47:49 | false | 2 | manual re-run in the same window, ignored |
+| 02:50:05 | true | 3 | **scheduled** tick, next window |
+
+What this shows:
+
+- Cloud Scheduler's real Google-signed token is accepted: the scheduled ticks only log if the audience, signature
+  and service account all verified. The job did not hit the 411 problem.
+- Idempotency holds against real Firestore: repeat deliveries in one window do not change the count, and each
+  new window adds exactly one.
+- The counter persists in Firestore (`system/tick`) across requests and instances.
+- The job fires a few seconds after each 5-minute mark (Cloud Scheduler adds small jitter).
+
 ## Operating it
 
 ```sh
@@ -113,4 +135,5 @@ Cloud Run free tier.
 | 500 from `/internal/tick` and Firestore errors in the log | The runtime account `soundoff-run` lacks `roles/datastore.user`, the Firestore database does not exist in this project, or Firestore is not enabled (`docs/infra.md`, Parts 4, 5 and 8). |
 | `gcloud scheduler jobs create` is denied | Your account needs permission to act as the scheduler service account, and the Cloud Scheduler API must be enabled (`docs/infra.md`, Part 4). |
 | The job runs but nothing appears in Logs | Check the log filter's project and time range, and that `jsonPayload.message` is searchable in the Logs Explorer. |
+| 411 Length Required | Comes from Google's front end, not the app: a POST arrived with no `Content-Length`. For a manual `curl`, add `-d ""`. If the scheduler job itself gets a 411, update the job with `--message-body="{}"`. (The job as created in this guide has not hit this.) |
 | 415 Unsupported Media Type | Should not happen: the route accepts any content type. If a header or body was added to the job, remove it. |

@@ -69,18 +69,27 @@ Requirements are labeled for traceability: **FR** (functional), **NFR** (non-fun
 
 | ID | Requirement | Pri |
 |---|---|---|
-| FR-1.1 | A league admin can generate an invite link containing an unguessable token. Opening the link lets a new person join by entering a display name. | M |
-| FR-1.2 | Joining creates a global user record and stores a long-lived device token in a secure cookie and in `localStorage`. | M |
-| FR-1.3 | Each user has a personal recovery link that restores their account on a new device. The recovery link is shown once and can be regenerated, which invalidates the old one. | M |
+| FR-1.1 | A league admin can generate an invite link containing an unguessable token. Opening the link lets a new person **ask** to join by entering a display name (FR-1.7). It never grants access by itself. | M |
+| FR-1.2 | The first time someone sends a join request from a browser, an account is created and a long-lived device token is stored in an `HttpOnly`, `Secure`, `SameSite=Lax` cookie. (`localStorage` is not used: scripts can read it, and iOS can clear it.) | M |
+| FR-1.3 | Each user has a personal recovery link that restores their account on a new device. It is shown once when the account is created, can be regenerated, and regenerating invalidates the old one. | M |
 | FR-1.4 | A user belongs to any number of leagues with one global identity. A display name can be overridden per league. | M |
-| FR-1.5 | Admins can regenerate or revoke a league invite link, and can remove members. | M |
+| FR-1.5 | Admins can regenerate or revoke a league invite link, and can remove members, optionally blocking them (FR-1.10). | M |
 | FR-1.6 | Removed members keep their historical submissions and votes in completed rounds, shown under their last display name. | S |
+| FR-1.7 | **Join requests.** Sending a name through an invite link creates a *pending join request*. A pending person can see only the status of their own request. They cannot see the league, its members, or its rounds. | M |
+| FR-1.8 | **Admin review.** League admins see pending requests (name and when it was sent) in the league's admin panel, and a count of waiting requests on their home screen. An admin can **approve** a request, which makes the person a member, or **block** it. Repeating the same decision is harmless; contradicting an earlier decision is refused. | M |
+| FR-1.9 | **Expiry.** A pending request expires **30 days** after it was sent. An expired request leaves the admin panel and can no longer be approved or blocked. The person is told it expired, and may send a new request while the invite link is valid. Approved and blocked decisions do not expire. | M |
+| FR-1.10 | **Blocking.** A blocked person sees a neutral "not approved" message (never the word "blocked") and cannot send a new request from the same browser. Admins can view the blocked list and unblock someone. Blocking is per browser: someone who clears their cookies can ask again, which admins see as a new request, and admins can revoke the invite link if needed. | M |
+| FR-1.11 | Approvals are decided by the league's own admins (the owner, and members the owner promotes). Nobody can decide their own request. | M |
+| FR-1.12 | **First account.** The app starts with no accounts. The app owner is created once, using a one-time setup code held in Secret Manager. The setup endpoint exists only while that code is configured, works only once, and is rate limited. | M |
+| FR-1.13 | **Who can create leagues.** By default only the app owner. An app setting lets any approved member create leagues. A person with only a pending request can never create one. | M |
+| FR-1.14 | Public endpoints (invite lookup, join request, recovery link, setup) are rate limited per address. State-changing requests that come from another website are refused. | M |
+| FR-1.15 | A signed-in person can sign out of a browser. | S |
 
 ### 4.2 Leagues
 
 | ID | Requirement | Pri |
 |---|---|---|
-| FR-2.1 | Any user can create a league and becomes its owner and admin. The owner can promote other members to admin. | M |
+| FR-2.1 | A league is created by the app owner, or by any approved member when the app setting allows it (FR-1.13). The creator becomes the league's owner. The owner can promote members to admin and demote them. | M |
 | FR-2.2 | League settings: name, number of rounds (1 to 100), songs per player per round (1 to 10), upvote pool (up to 100), per-song cap, downvotes on or off with a downvote pool, comment visibility during voting (anonymous or hidden until reveal), duplicate-artist mode (off, warn, block), pacing style, default phase lengths. | M |
 | FR-2.3 | Scoring settings lock when the first round opens. Theme, title, description, and deadlines remain editable by admins. | M |
 | FR-2.4 | A league has a minimum of 3 active players for a round to be scoreable. A round with fewer than 2 submitted songs is voided and the admin is notified. | M |
@@ -181,6 +190,7 @@ Each round moves through a state machine: **Scheduled → Submission → Voting 
 | FR-10.2 | A "copy reminder" button generates a ready-to-paste message for a group chat, with a deep link to the round. | M |
 | FR-10.3 | Email reminders via a free-tier email sender for new round, 24 hours before deadline, and results ready. | S |
 | FR-10.4 | Web push for installed PWAs. Note that iOS supports it only when the PWA is added to the home screen. | L |
+| FR-10.5 | Admins are told of a new join request by email or push notification (the waiting count on the home screen is FR-1.8). | L |
 
 ## 5. Non-Functional Requirements
 
@@ -197,6 +207,7 @@ Each round moves through a state machine: **Scheduled → Submission → Voting 
 | NFR-9 | **Reliability.** Phase transitions, ballot submission, and score computation use Firestore transactions. Scores are recomputable from raw votes. |
 | NFR-10 | **Portability.** All provider-specific code (YouTube) sits behind the `MusicProvider` interface. |
 | NFR-11 | **Public repository hygiene.** No secrets, real user data, or real cloud identifiers are committed. Secret scanning and push protection are enabled. CI uses `pull_request` triggers only. |
+| NFR-12 | **Join-request hygiene.** Accounts whose requests expire or are never decided, and expired request records, are purged some time after expiry by the scheduled tick (Milestone 5). Until then they hold only a display name and are invisible to everyone but the requester and league admins. |
 
 ## 6. Architecture
 
@@ -227,9 +238,11 @@ Each submission stores `provider` and `trackId`. In v1 a league's rounds all use
 
 | Collection | Key fields |
 |---|---|
-| `users` | id, displayName, deviceTokenHash, recoveryTokenHash, createdAt |
-| `leagues` | id, name, ownerId, settings (locked after start), inviteTokenHash, status |
-| `memberships` | leagueId, userId, role (owner/admin/member), displayNameOverride, joinedAt, removedAt |
+| `app/config` | ownerUserId, createdAt. Exists once the app owner has been created |
+| `users/{userId}` | displayName, createdAt, recoveryHash. Sub-collections: `memberships/{leagueId}` (joinedAt) and `requests/{leagueId}` (the person's own view of a join request: status, createdAt, expiresAt) |
+| `deviceTokens/{hash}`, `recoveryTokens/{hash}` | userId, createdAt. The key is an HMAC-SHA-256 of the token using a server secret, so the token itself is never stored |
+| `leagues/{leagueId}` | name, createdAt, createdBy, inviteToken (null when revoked), settings. Sub-collections: `members/{userId}` (role owner/admin/member, displayName, joinedAt) and `joinRequests/{userId}` (displayName, status pending/approved/blocked, createdAt, expiresAt, decidedAt, decidedBy) |
+| `inviteTokens/inv-{token}` | leagueId. Looks up a league from an invite link |
 | `rounds` | id, leagueId, index, theme {title, description}, themeSetBy, phase, deadlines {submissionEnd, votingEnd}, playlistOrder (array of submission IDs, set at voting open), voidedReason |
 | `submissions` | id, roundId, userId, provider, trackId, meta, artist, comment, createdAt |
 | `ballots` | id, roundId, userId, status (draft/final), updatedAt, finalizedAt |
@@ -241,15 +254,28 @@ Submissions store the `userId` server-side, but the API serializes submissions t
 
 ### 6.4 Core API surface (v1)
 
+All paths are under `/api`. Public (no sign-in):
+
+- `POST /setup` (only while a setup code is configured), `GET /invites/:token`, `POST /invites/:token/requests`, `POST /recover`
+
+Signed in:
+
+- `GET /me`, `POST /me/recovery`, `POST /me/signout`
 - `POST /leagues`, `GET /leagues/:id`, `PATCH /leagues/:id`
-- `POST /invites/:token/join`, `POST /leagues/:id/invite/regenerate`
-- `POST /recover/:token`
+- `POST /leagues/:id/invite/regenerate`, `DELETE /leagues/:id/invite`
+- `GET /leagues/:id/requests`, `POST /leagues/:id/requests/:userId/approve`, `POST /leagues/:id/requests/:userId/block`
+- `GET /leagues/:id/blocked`, `POST /leagues/:id/blocked/:userId/unblock`
+- `GET /leagues/:id/members`, `DELETE /leagues/:id/members/:userId` (optionally `?block=true`), `PUT /leagues/:id/members/:userId/role`, `POST /leagues/:id/leave`
+
+Planned (later milestones):
+
 - `GET/POST/PATCH /leagues/:id/rounds`, `POST /rounds/:id/advance`, `POST /rounds/:id/extend`
 - `POST /rounds/:id/submissions`, `PUT/DELETE /submissions/:id`
 - `GET /rounds/:id/playlist` (phase-gated)
 - `PUT /rounds/:id/ballot` (draft), `POST /rounds/:id/ballot/submit`
 - `GET /rounds/:id/results` (revealed only), `GET /leagues/:id/standings`
-- `POST /internal/tick` (scheduler only)
+
+Not under `/api`: `GET /api/health` (health check) and `POST /internal/tick` (scheduler only, Google-signed token).
 
 ### 6.5 Environments and Delivery
 
@@ -302,13 +328,16 @@ Estimates assume one developer working part-time (roughly 8 to 10 hours per week
 - Monorepo skeleton (`web/`, `server/`, `shared/`), TypeScript project structure, linting, formatting.
 - **Exit criteria:** a written go/no-go on R1 and R2 and the chosen fallback behavior.
 
-### Milestone 1: Foundations (about 2 weeks)
+### Milestone 1: Identity, leagues and join approval (about 3 weeks)
 
-- Data layer and Firestore emulator tests.
-- Users, device tokens, recovery links.
-- Leagues, settings, memberships, roles, invite create/regenerate/revoke, join flow.
-- App shell: PWA manifest, routing, league list and league home.
-- **Exit criteria:** two browsers can create a league, join by invite link, and recover an account.
+- Data layer: `list` and `delete` added to the database interface and its contract tests. Done.
+- Accounts: device-token cookie sessions, recovery links, sign-out, and the one-time owner setup. Done on the server.
+- Leagues: creation policy, settings validation, invite create, regenerate and revoke. Done on the server.
+- **Join approval:** requests, admin approve and block, 30-day expiry, unblock, remove-and-block. Done on the server.
+- Members and roles: list, promote, demote, remove, leave. Done on the server.
+- App shell: routing, PWA icons and manifest, home screen (my leagues, my requests, the waiting-requests badge).
+- Screens: owner setup, join (invite) page with request status, league admin panel (requests, blocked, members, invite link, settings), recovery.
+- **Exit criteria:** the owner sets up the app, creates a league and shares the link. A second browser asks to join and sees "waiting". The owner approves it in the admin panel and the second browser gets in. A request left 30 days expires. A blocked person is kept out. An account can be recovered on a new browser.
 
 ### Milestone 2: Rounds and Submissions (about 2 weeks)
 
@@ -352,7 +381,7 @@ Estimates assume one developer working part-time (roughly 8 to 10 hours per week
 - Verify YouTube API Services Terms compliance and finalize the privacy note.
 - **Exit criteria:** a complete real round played end to end by friends, with no data corrections needed.
 
-**Total:** about 12 to 14 weeks part-time to a beta-ready v1.
+**Total:** about 13 to 15 weeks part-time to a beta-ready v1 (Milestone 1 grew by about a week for join approval).
 
 ### Post-v1 Backlog (priority order, tentative)
 

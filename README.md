@@ -35,7 +35,8 @@ npm run lint && npm run typecheck && npm test
 ```
 
 Copy `.env.example` to `.env` (it is git-ignored; never commit it). In development the server loads it
-automatically. `PORT` defaults to 8080. See `CLAUDE.md` for all commands and conventions.
+automatically. `PORT` defaults to 8080. The example sets `DATABASE=memory`, so everything runs with nothing
+installed and all data is forgotten when the server stops. Use `DATABASE=firestore` with the emulator (below) to keep data. See `CLAUDE.md` for all commands and conventions.
 
 ### Firestore emulator
 

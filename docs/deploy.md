@@ -167,6 +167,10 @@ gcloud run services add-iam-policy-binding soundoff-dev \
 - [ ] Public access enabled. If this is refused with an organization-policy error, your account is inside
       an organization that forbids public services. Tell me and we will plan around it.
 
+> **`<SERVICE_URL>` means the whole address, including `https://`,** with no trailing slash. For example
+> `https://soundoff-dev-xxxx-ue.a.run.app`. Do not put another `https://` in front of it: a doubled scheme gives the
+> error "The remote name could not be resolved: 'https'".
+
 **Finding the service URL.** Any of these works:
 
 1. **Console:** make sure the project picker shows the **dev** project, open **Cloud Run**, check that the
@@ -195,8 +199,8 @@ step, so its first-run "not public yet" warning is expected and does not mean th
 
 ## Verify
 
-- [ ] `https://<service-url>/api/health` returns `{"status":"ok"}`
-- [ ] `https://<service-url>/` shows the SoundOff placeholder page, with "Server: ok"
+- [ ] `<SERVICE_URL>/api/health` returns `{"status":"ok"}`
+- [ ] `<SERVICE_URL>/` shows the SoundOff placeholder page, with "Server: ok"
 - [ ] A page refresh on a made-up path such as `/leagues/abc` still shows the app (single-page fallback)
 - [ ] **Scaling:** Cloud Run, the service, **Revisions** shows minimum instances 0 and maximum 2.
       (CLI: `gcloud run services describe soundoff-dev --region=us-east1 --format="yaml(spec.template.metadata.annotations)"`
@@ -211,10 +215,16 @@ step, so its first-run "not public yet" warning is expected and does not mean th
 
 ### Cold start measurement
 
-Wait about 15 minutes with no traffic so the instance scales to zero, then in PowerShell:
+Wait about 15 to 20 minutes with **no requests of any kind** (a browser tab, a health check, or a manual curl
+all count) so the instance scales to zero, then in PowerShell. If a command fails with a DNS or other error,
+it never reached the service: ignore its timing and wait again before retrying, because any request that does
+reach the service warms it.
 
 ```powershell
-$u = "https://<service-url>/api/health"
+# Your full service URL (it already contains https://), followed by /api/health. The scheme must appear once.
+# Example: $u = "https://soundoff-dev-xxxx-ue.a.run.app/api/health"
+$u = "<SERVICE_URL>/api/health"
+$u    # print it and check it before continuing
 1..3 | ForEach-Object { (Measure-Command { Invoke-WebRequest $u -UseBasicParsing | Out-Null }).TotalMilliseconds }
 ```
 
@@ -222,16 +232,25 @@ The first number includes the cold start. Record all three below.
 
 | Request | Time (ms) |
 | --- | --- |
-| 1 (cold) | |
-| 2 | |
-| 3 | |
+| 1 (cold) | 2333 |
+| 2 | 79 |
+| 3 | 57 |
+
+Measured 2026-12-10 from a home connection in Florida to `us-east1`. The cold request took about 2.3 seconds, of
+which roughly 100 to 120 ms is connection setup (DNS and TLS) on the client side, so the container itself needs
+about 2.2 seconds to start and answer. Warm requests take 55 to 80 ms. Two earlier attempts looked like cold
+starts but were not: one hit an instance that was still running (172 ms), and one failed before reaching the
+service. Check instance starts in Cloud Logging, not just the first request time.
+
+Once the scheduler job from `docs/scheduler.md` exists, it calls the service every 5 minutes, so an instance is
+almost always warm and cold starts are limited to the first request after a deploy or an outage.
 
 ## Production-origin test for playback and embeds
 
 The S1 and S2 spikes found that embeds failed from IP-address origins and worked from `localhost` and
 GitHub Pages. This is the first test from the real deployed origin.
 
-1. On desktop and on a phone, open `https://<service-url>/spikes/s1-playback.html`.
+1. On desktop and on a phone, open `<SERVICE_URL>/spikes/s1-playback.html`.
 2. Paste the links from `docs/spikes/s2-sample.txt` into the queue box, tap **Load queue**, and play through them.
 3. Record which videos play and which fail (error 150 or other). **Any difference from the GitHub Pages
    results matters**, so report it.

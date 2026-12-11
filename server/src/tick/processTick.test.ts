@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Db, DocData, DocTx } from '../db/db';
+import type { Db, DocData, DocTx, ListedDoc } from '../db/db';
 import { MemoryDb } from '../db/memoryDb';
 import { TICK_DOC_PATH, TICK_INTERVAL_MS, processTick, type TickState } from './processTick';
 import { tickContract } from './tickContract';
@@ -38,6 +38,16 @@ class JitterDb implements Db {
     return this.inner.set(path, data);
   }
 
+  async delete(path: string): Promise<void> {
+    await this.delay();
+    return this.inner.delete(path);
+  }
+
+  async list<T extends DocData>(collectionPath: string): Promise<ListedDoc<T>[]> {
+    await this.delay();
+    return this.inner.list<T>(collectionPath);
+  }
+
   transact<T>(fn: (tx: DocTx) => Promise<T>): Promise<T> {
     return this.inner.transact((tx) =>
       fn({
@@ -46,6 +56,7 @@ class JitterDb implements Db {
           return tx.get<U>(path);
         },
         set: (path, data) => tx.set(path, data),
+        delete: (path) => tx.delete(path),
       }),
     );
   }
