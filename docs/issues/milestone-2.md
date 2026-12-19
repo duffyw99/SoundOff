@@ -99,12 +99,12 @@ Ready to turn into GitHub issues with `python3 scripts/create-issues.py docs/iss
 **Refs:** FR-5.1 to FR-5.3, FR-5.6, FR-5.9, rules 7 and 8 in `CLAUDE.md`
 
 **Tasks**
-- [ ] `MusicProvider` interface and a YouTube implementation using the existing URL parser and `videos.list` client
-- [ ] Rejections with clear messages: not found, not embeddable, too long, region restricted for the league's `memberRegions`
-- [ ] Artist suggestion from the channel name (" - Topic" and "VEVO" cleaned)
-- [ ] A fake provider for tests and local development
-- [ ] **Owner step:** create the API key (restricted to the YouTube Data API) and the `youtube-api-key` secret, and grant the runtime account access; update `docs/owner-setup.md`. The key is never pasted into chat, issues or commits.
-- [ ] Deploy workflow attaches the secret; the server starts without it and refuses submissions with a clear error
+- [x] `MusicProvider` interface and a YouTube implementation using the existing URL parser and `videos.list` client
+- [x] Rejections with clear messages: not found, not embeddable, too long, region restricted for the league's `memberRegions`
+- [x] Artist suggestion from the channel name (" - Topic" and "VEVO" cleaned)
+- [x] A fake provider for tests and local development
+- [x] **Owner step:** create the API key (restricted to the YouTube Data API) and the `youtube-api-key` secret, and grant the runtime account access; update `docs/owner-setup.md`. The key is never pasted into chat, issues or commits.
+- [x] Deploy workflow attaches the secret; the server starts without it and refuses submissions with a clear error
 
 **Acceptance criteria**
 - No code path uses `search.list`; the unit tests need no network

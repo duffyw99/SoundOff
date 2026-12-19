@@ -5,6 +5,9 @@ const DEFAULT_BASE_URL = 'https://www.googleapis.com/youtube/v3/videos';
 /** `videos.list` accepts at most 50 IDs per request and costs 1 quota unit per request. */
 export const MAX_IDS_PER_REQUEST = 50;
 
+/** How long one call to the YouTube API may take before it is given up on. */
+const REQUEST_TIMEOUT_MS = 8000;
+
 export interface FetchResponseLike {
   ok: boolean;
   status: number;
@@ -73,7 +76,9 @@ export async function fetchVideos(
   ids: readonly string[],
   options: FetchVideosOptions,
 ): Promise<FetchVideosResult> {
-  const fetchImpl: FetchLike = options.fetchImpl ?? ((url) => fetch(url));
+  // Without a time limit a stuck connection would hold a request open until Cloud Run gives up.
+  const fetchImpl: FetchLike =
+    options.fetchImpl ?? ((url) => fetch(url, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) }));
   const unique = [...new Set(ids)];
   const videos = new Map<string, YouTubeVideoResource>();
   let apiCalls = 0;
