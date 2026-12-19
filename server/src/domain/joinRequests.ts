@@ -67,7 +67,7 @@ export async function requestToJoin(
 
     if (input.userId) {
       if (await tx.get<MemberDoc>(paths.member(leagueId, userId))) {
-        return { status: 'member', leagueName: league.name };
+        return { status: 'member', leagueName: league.name, leagueId };
       }
       const existing = await tx.get<JoinRequestDoc>(paths.joinRequest(leagueId, userId));
       if (existing?.status === 'blocked') return { status: 'declined', leagueName: league.name };

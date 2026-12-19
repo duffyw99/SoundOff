@@ -13,8 +13,8 @@ export default defineConfig({
         description: 'A social music game for friends.',
         display: 'standalone',
         start_url: '/',
-        background_color: '#14121f',
-        theme_color: '#14121f',
+        background_color: '#f5f4fb',
+        theme_color: '#2f4bff',
         // TODO(M1): add real app icons so the PWA is installable.
         icons: [],
       },

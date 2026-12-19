@@ -1,31 +1,71 @@
-import { useEffect, useState } from 'react';
+import { Route, Routes } from 'react-router-dom';
+import { Layout } from './components/Layout';
+import { RequireSignIn } from './components/guards';
+import { Home } from './pages/Home';
+import { Join } from './pages/Join';
+import { NewLeague } from './pages/NewLeague';
+import { NotFound } from './pages/NotFound';
+import { Recover } from './pages/Recover';
+import { Setup } from './pages/Setup';
+import { AdminOnly, LeagueIndex, LeagueLayout } from './pages/league/LeagueLayout';
+import { Invite } from './pages/league/Invite';
+import { Members } from './pages/league/Members';
+import { Requests } from './pages/league/Requests';
+import { Settings } from './pages/league/Settings';
 
-type ServerStatus = 'checking' | 'ok' | 'unreachable';
-
-/** Placeholder screen. Real screens arrive in Milestone 1 onward. */
 export function App() {
-  const [status, setStatus] = useState<ServerStatus>('checking');
-
-  useEffect(() => {
-    let cancelled = false;
-    fetch('/api/health')
-      .then((res) => (res.ok ? 'ok' : 'unreachable'))
-      .catch(() => 'unreachable')
-      .then((next) => {
-        if (!cancelled) setStatus(next as ServerStatus);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
   return (
-    <main className="shell">
-      <h1>SoundOff!</h1>
-      <p>Pick a song for the theme. Vote on everyone else’s. Find out who had the best taste.</p>
-      <p className="status" data-status={status}>
-        Server: {status}
-      </p>
-    </main>
+    <Routes>
+      <Route element={<Layout />}>
+        <Route index element={<Home />} />
+        <Route path="setup" element={<Setup />} />
+        <Route path="join/:token" element={<Join />} />
+        <Route path="recover/:token" element={<Recover />} />
+        <Route
+          path="leagues/new"
+          element={
+            <RequireSignIn>
+              <NewLeague />
+            </RequireSignIn>
+          }
+        />
+        <Route
+          path="leagues/:leagueId"
+          element={
+            <RequireSignIn>
+              <LeagueLayout />
+            </RequireSignIn>
+          }
+        >
+          <Route index element={<LeagueIndex />} />
+          <Route
+            path="requests"
+            element={
+              <AdminOnly>
+                <Requests />
+              </AdminOnly>
+            }
+          />
+          <Route path="members" element={<Members />} />
+          <Route
+            path="invite"
+            element={
+              <AdminOnly>
+                <Invite />
+              </AdminOnly>
+            }
+          />
+          <Route
+            path="settings"
+            element={
+              <AdminOnly>
+                <Settings />
+              </AdminOnly>
+            }
+          />
+        </Route>
+        <Route path="*" element={<NotFound />} />
+      </Route>
+    </Routes>
   );
 }

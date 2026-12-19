@@ -118,6 +118,7 @@ export const apiRoutes: FastifyPluginAsync<ApiOptions> = async (app: FastifyInst
         status: outcome.status,
         leagueName: outcome.leagueName,
       };
+      if (outcome.leagueId) response.leagueId = outcome.leagueId;
       if (outcome.recoveryToken) response.recoveryToken = outcome.recoveryToken;
       return response;
     },
