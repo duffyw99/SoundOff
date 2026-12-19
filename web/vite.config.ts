@@ -15,8 +15,18 @@ export default defineConfig({
         start_url: '/',
         background_color: '#f5f4fb',
         theme_color: '#2f4bff',
-        // TODO(M1): add real app icons so the PWA is installable.
-        icons: [],
+        // Generated icons: cobalt square with a white "S" and a yellow "!". The maskable one keeps
+        // the letters inside the central 60% so Android can crop it to any shape.
+        icons: [
+          { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },
+          {
+            src: '/icon-maskable-512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'maskable',
+          },
+        ],
       },
       workbox: {
         // By default the service worker answers every page navigation with the cached app shell.

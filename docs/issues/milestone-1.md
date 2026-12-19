@@ -147,7 +147,7 @@ Issues M1-1 to M1-8 describe work already done in the first Milestone 1 pull req
 - [x] Routing (home, join, league, admin panel, recovery, setup) with single-page fallback and the service-worker exclusions
 - [x] Home screen from `GET /api/me`: my leagues, my pending, declined and expired requests, a "create a league" action when allowed, and the waiting-requests badge for admins
 - [x] Sign-in state handling: signed out sees a short explanation and the recovery option
-- [ ] PWA icons and manifest so the app can be installed
+- [x] PWA icons and manifest so the app can be installed
 - [x] Mobile-first layout, keyboard and screen-reader support, light and dark themes
 
 **Acceptance criteria**
