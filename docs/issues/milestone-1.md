@@ -80,7 +80,7 @@ Issues M1-1 to M1-8 describe work already done in the first Milestone 1 pull req
 - [x] `POST /api/setup` with a one-time code from Secret Manager; works once; rate limited; absent when no code is configured
 - [x] Deploy workflow passes the code as a secret environment variable
 - [ ] Create the `owner-setup-token` secret and grant the runtime account access (`docs/owner-setup.md`)
-- [ ] Setup screen in the web app (M1-12)
+- [x] Setup screen in the web app (M1-12)
 
 **Acceptance criteria**
 - Two simultaneous setup attempts create exactly one owner
@@ -144,11 +144,11 @@ Issues M1-1 to M1-8 describe work already done in the first Milestone 1 pull req
 **Depends on:** server work above
 
 **Tasks**
-- [ ] Routing (home, join, league, admin panel, recovery, setup) with single-page fallback and the service-worker exclusions
-- [ ] Home screen from `GET /api/me`: my leagues, my pending, declined and expired requests, a "create a league" action when allowed, and the waiting-requests badge for admins
-- [ ] Sign-in state handling: signed out sees a short explanation and the recovery option
+- [x] Routing (home, join, league, admin panel, recovery, setup) with single-page fallback and the service-worker exclusions
+- [x] Home screen from `GET /api/me`: my leagues, my pending, declined and expired requests, a "create a league" action when allowed, and the waiting-requests badge for admins
+- [x] Sign-in state handling: signed out sees a short explanation and the recovery option
 - [ ] PWA icons and manifest so the app can be installed
-- [ ] Mobile-first layout, keyboard and screen-reader support, light and dark themes
+- [x] Mobile-first layout, keyboard and screen-reader support, light and dark themes
 
 **Acceptance criteria**
 - Works on a phone and a desktop browser, and never shows content from a league the person is not in
@@ -162,9 +162,9 @@ Issues M1-1 to M1-8 describe work already done in the first Milestone 1 pull req
 **Depends on:** M1-9
 
 **Tasks**
-- [ ] Invite page: league name, a name field with live validation, and a clear "your request will be reviewed" message
-- [ ] After sending: a status page (waiting, member, not approved, expired) that refreshes, and the one-time recovery link with a "save this" prompt
-- [ ] Neutral wording for blocked people; never say "blocked"
+- [x] Invite page: league name, a name field with live validation, and a clear "your request will be reviewed" message
+- [x] After sending: a status page (waiting, member, not approved, expired) that refreshes, and the one-time recovery link with a "save this" prompt
+- [x] Neutral wording for blocked people; never say "blocked"
 
 **Acceptance criteria**
 - A person who closes the tab and returns later can see their request's status from the home screen
@@ -178,11 +178,11 @@ Issues M1-1 to M1-8 describe work already done in the first Milestone 1 pull req
 **Depends on:** M1-9
 
 **Tasks**
-- [ ] Waiting requests with name, age, and time left; approve and block buttons with undo-friendly confirmation
-- [ ] Blocked list with unblock
-- [ ] Members list with promote, demote, remove, and remove-and-block (as the role allows)
-- [ ] Invite link: copy, regenerate, revoke, and a ready-to-paste share message
-- [ ] League name and settings editor with the server's validation messages
+- [x] Waiting requests with name, age, and time left; approve and block buttons with undo-friendly confirmation
+- [x] Blocked list with unblock
+- [x] Members list with promote, demote, remove, and remove-and-block (as the role allows)
+- [x] Invite link: copy, regenerate, revoke, and a ready-to-paste share message
+- [x] League name and settings editor with the server's validation messages
 
 **Acceptance criteria**
 - Everything an admin can do is available on a phone, and role limits are reflected in what is shown
@@ -196,9 +196,9 @@ Issues M1-1 to M1-8 describe work already done in the first Milestone 1 pull req
 **Depends on:** M1-9
 
 **Tasks**
-- [ ] `/setup`: the one-time code and a display name; shows the recovery link once
-- [ ] `/recover/<token>`: signs the browser in, and explains what happened
-- [ ] Account area: regenerate the recovery link, and sign out
+- [x] `/setup`: the one-time code and a display name; shows the recovery link once
+- [x] `/recover/<token>`: signs the browser in, and explains what happened
+- [x] Account area: regenerate the recovery link, and sign out
 
 **Acceptance criteria**
 - Recovery works on a different browser, and the old link stops working after regenerating

@@ -24,8 +24,11 @@ class JitterDb implements Db {
     this.random = random;
   }
 
-  private delay(): Promise<void> {
-    return new Promise((resolve) => setTimeout(resolve, Math.floor(this.random() * 4)));
+  // A random number of event-loop turns, not setTimeout: Windows rounds a 1-3 ms timer up to
+  // about 15 ms, which made this test far slower there than on Linux.
+  private async delay(): Promise<void> {
+    const turns = Math.floor(this.random() * 4);
+    for (let i = 0; i < turns; i++) await new Promise<void>((resolve) => setImmediate(resolve));
   }
 
   async get<T extends DocData>(path: string): Promise<T | undefined> {

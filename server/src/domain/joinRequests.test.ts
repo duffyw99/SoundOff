@@ -95,7 +95,7 @@ describe('asking to join with an invite link', () => {
       displayName: 'Sam',
       userId: sam.userId,
     });
-    expect(outcome).toMatchObject({ status: 'member' });
+    expect(outcome).toMatchObject({ status: 'member', leagueId: league.id });
   });
 
   it('lets one person ask to join two leagues', async () => {

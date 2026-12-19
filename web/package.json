@@ -4,9 +4,11 @@
   "version": "0.0.0",
   "type": "module",
   "dependencies": {
+    "@fontsource-variable/archivo": "^5.2.0",
     "@soundoff/shared": "*",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.0.0"
   },
   "scripts": {
     "dev": "vite",
@@ -20,11 +22,12 @@
   "devDependencies": {
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "jsdom": "^31.0.1",
-    "vite": "^8.4.1",
+    "vite": "^8.4.2",
     "vite-plugin-pwa": "^2.0.0"
   }
 }

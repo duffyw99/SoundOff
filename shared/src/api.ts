@@ -40,6 +40,8 @@ export interface InviteInfo {
 export interface JoinRequestResponse {
   status: 'pending' | 'member' | 'declined';
   leagueName: string;
+  /** Present when status is "member", so the web app can open the league. */
+  leagueId?: string;
   /** Present only when this call created a new account. Shown once; the web app must show it. */
   recoveryToken?: string;
 }
