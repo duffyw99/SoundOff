@@ -61,3 +61,31 @@ export type RoundDoc = {
   /** Set when the round is revealed (Milestone 4); King of the Hill reads it. */
   winnerUserId?: string;
 };
+
+/** One song a player submitted for a round. */
+export type SubmissionDoc = {
+  id: string;
+  userId: string;
+  provider: 'youtube';
+  trackId: string;
+  url: string;
+  title: string;
+  artist: string;
+  channelTitle: string;
+  durationSeconds: number | null;
+  thumbnailUrl: string;
+  comment: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+/** All of one player's songs for one round, in one document so the song limit is checked in one read. */
+export type EntryDoc = { submissions: SubmissionDoc[] };
+
+/**
+ * Who holds a video, a normalized title or a normalized artist in a round. These small documents
+ * let a transaction check for duplicates by reading a few known documents, because a transaction
+ * cannot search a collection. Two players claiming the same video at once collide on the same
+ * document, so only one succeeds.
+ */
+export type ClaimDoc = { holders: { submissionId: string; userId: string }[] };

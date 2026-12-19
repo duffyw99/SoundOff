@@ -7,9 +7,17 @@ export interface RateLimits {
   invite: number;
   join: number;
   recover: number;
+  /** Song submissions and changes per minute from one signed-in device. Optional. */
+  submit?: number;
 }
 
-export const DEFAULT_RATE_LIMITS: RateLimits = { setup: 5, invite: 30, join: 10, recover: 10 };
+export const DEFAULT_RATE_LIMITS: RateLimits = {
+  setup: 5,
+  invite: 30,
+  join: 10,
+  recover: 10,
+  submit: 20,
+};
 
 export interface ApiOptions {
   ctx: Ctx;

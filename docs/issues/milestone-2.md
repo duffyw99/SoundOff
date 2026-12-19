@@ -117,10 +117,10 @@ Ready to turn into GitHub issues with `python3 scripts/create-issues.py docs/iss
 **Refs:** FR-5.1, FR-5.4, FR-5.5, FR-5.7, FR-5.8, FR-3.5
 
 **Tasks**
-- [ ] Submit, swap and edit-comment endpoints, allowed only in the submission phase and only up to `songsPerPlayer`
-- [ ] Hard block on the same video in the same round; soft warnings for matching title or artist, returned with the result
-- [ ] Transactional, so two players submitting the same video at once cannot both succeed
-- [ ] Rate limiting
+- [x] Submit, swap and edit-comment endpoints, allowed only in the submission phase and only up to `songsPerPlayer`
+- [x] Hard block on the same video in the same round; soft warnings for matching title or artist, returned with the result
+- [x] Transactional, so two players submitting the same video at once cannot both succeed
+- [x] Rate limiting
 
 **Acceptance criteria**
 - Late, over-limit and duplicate submissions are refused with clear messages

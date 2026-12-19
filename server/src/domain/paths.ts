@@ -24,6 +24,13 @@ export const paths = {
   member: (leagueId: string, userId: string) => `leagues/${leagueId}/members/${userId}`,
   /** leagues/{leagueId}/rounds/{index}: created when the league is launched; index is 1, 2, 3, ... */
   round: (leagueId: string, index: number) => `leagues/${leagueId}/rounds/${index}`,
+  /** leagues/{leagueId}/rounds/{index}/entries/{userId}: all of one player's songs for the round */
+  entries: (leagueId: string, index: number) => `leagues/${leagueId}/rounds/${index}/entries`,
+  entry: (leagueId: string, index: number, userId: string) =>
+    `leagues/${leagueId}/rounds/${index}/entries/${userId}`,
+  /** leagues/{leagueId}/rounds/{index}/claims/{key}: who holds a video, title or artist in the round */
+  claim: (leagueId: string, index: number, key: string) =>
+    `leagues/${leagueId}/rounds/${index}/claims/${key}`,
   joinRequests: (leagueId: string) => `leagues/${leagueId}/joinRequests`,
   joinRequest: (leagueId: string, userId: string) => `leagues/${leagueId}/joinRequests/${userId}`,
 };

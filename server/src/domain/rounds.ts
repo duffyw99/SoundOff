@@ -28,7 +28,7 @@ const MAX_START_AHEAD_MS = 366 * 24 * 60 * 60 * 1000;
 const notLaunched = () => new DomainError('conflict', 'This league has not been launched yet.');
 
 /** `1`, `2`, ... as a round number, or "not found" for anything else. */
-function parseIndex(value: unknown): number {
+export function parseIndex(value: unknown): number {
   const text = typeof value === 'string' ? value : '';
   if (!/^[1-9][0-9]{0,2}$/.test(text)) throw new DomainError('not-found', 'Round not found.');
   return Number(text);
