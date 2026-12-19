@@ -7,6 +7,7 @@ import {
   normalizeForMatch,
   phaseAt,
   type MySubmissionsResponse,
+  type RoundSongsResponse,
   type SubmissionView,
   type SubmissionWarning,
   type SubmitResponse,
@@ -14,11 +15,12 @@ import {
 } from '@soundoff/shared';
 import { requireMember, type Reader } from './access';
 import type { Ctx } from './context';
-import type { ClaimDoc, EntryDoc, LeagueDoc, RoundDoc, SubmissionDoc } from './docs';
+import type { ClaimDoc, EntryDoc, LeagueDoc, MemberDoc, RoundDoc, SubmissionDoc } from './docs';
 import { DomainError } from './errors';
 import { paths } from './paths';
 import { parseIndex } from './rounds';
 import { MusicUnavailableError } from '../music/provider';
+import { visibleSongs } from './visibility';
 import type { Db } from '../db/db';
 
 type Tx = Parameters<Parameters<Db['transact']>[0]>[0];
@@ -424,26 +426,61 @@ export async function editSong(
 
 const songNotFound = () => new DomainError('not-found', 'Song not found.');
 
+async function loadRound(ctx: Ctx, userId: string, leagueId: string, indexParam: string) {
+  await requireMember(ctx.db, leagueId, userId);
+  const league = await ctx.db.get<LeagueDoc>(paths.league(leagueId));
+  if (!league) throw new DomainError('not-found', 'League not found.');
+  const index = parseIndex(indexParam);
+  const round = league.launch
+    ? await ctx.db.get<RoundDoc>(paths.round(leagueId, index))
+    : undefined;
+  if (!round) throw new DomainError('not-found', 'Round not found.');
+  return { league, index, round };
+}
+
 /**
- * The caller's own songs for a round, in any phase. Nobody else's songs are returned here: the
- * all-songs views are built in the visibility filter (M2-8).
+ * The songs of a round that the caller may see, which depends on the round's phase (see
+ * `visibleSongs`). This is the only function that reads other players' songs.
  */
+export async function listRoundSongs(
+  ctx: Ctx,
+  userId: string,
+  leagueId: string,
+  indexParam: string,
+): Promise<RoundSongsResponse> {
+  const { league, index, round } = await loadRound(ctx, userId, leagueId, indexParam);
+  const phase = phaseAt(round, ctx.now());
+  const entries = (await ctx.db.list<EntryDoc>(paths.entries(leagueId, index))).map((e) => e.data);
+  const names = new Map<string, string>();
+  if (phase === 'revealed') {
+    for (const m of await ctx.db.list<MemberDoc>(paths.members(leagueId))) {
+      names.set(m.id, m.data.displayName);
+    }
+  }
+  const songs = visibleSongs({
+    phase,
+    requesterId: userId,
+    commentVisibility: league.settings.commentVisibility,
+    entries,
+    names,
+  });
+  return { phase, songs };
+}
+
+/** The caller's own songs for a round, in any phase, in the shape the submission screen uses. */
 export async function listMySubmissions(
   ctx: Ctx,
   userId: string,
   leagueId: string,
   indexParam: string,
 ): Promise<MySubmissionsResponse> {
-  await requireMember(ctx.db, leagueId, userId);
-  const league = await ctx.db.get<LeagueDoc>(paths.league(leagueId));
-  if (!league) throw new DomainError('not-found', 'League not found.');
-  const index = parseIndex(indexParam);
-  if (!league.launch || index > league.launch.roundCount) {
-    throw new DomainError('not-found', 'Round not found.');
-  }
+  const { league, index } = await loadRound(ctx, userId, leagueId, indexParam);
+  const { songs } = await listRoundSongs(ctx, userId, leagueId, indexParam);
+  // The filter decides which songs are the caller's; their own stored copies add the timestamps.
+  const ownIds = new Set(songs.filter((s) => s.mine).map((s) => s.id));
   const entry = await ctx.db.get<EntryDoc>(paths.entry(leagueId, index, userId));
   return {
     limit: league.settings.songsPerPlayer,
-    submissions: (entry?.submissions ?? []).map(toView),
+    submissions: (entry?.submissions ?? []).filter((s) => ownIds.has(s.id)).map(toView),
   };
 }

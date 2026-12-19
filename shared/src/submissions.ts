@@ -1,4 +1,5 @@
 import type { TrackInfo, TrackWarning } from './music';
+import type { RoundPhase } from './roundPhase';
 
 /** Submissions (FR-5): shapes shared by the server and the web app, plus text clean-up. */
 
@@ -30,6 +31,30 @@ export interface SubmissionView {
   comment: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+/**
+ * A song as another player may see it. It never says who submitted it before the reveal:
+ * `submitter` is present only once the round is revealed. `mine` is true for the viewer's own songs.
+ */
+export interface SongView {
+  id: string;
+  trackId: string;
+  url: string;
+  title: string;
+  artist: string;
+  channelTitle: string;
+  durationSeconds: number | null;
+  thumbnailUrl: string;
+  /** Null when there is no comment, or when the league hides comments from other players until the reveal. */
+  comment: string | null;
+  mine: boolean;
+  submitter?: { id: string; displayName: string };
+}
+
+export interface RoundSongsResponse {
+  phase: RoundPhase;
+  songs: SongView[];
 }
 
 export interface SubmitResponse {

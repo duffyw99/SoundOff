@@ -71,7 +71,10 @@ the built web app. Pushes to `main` deploy to the dev Cloud Run service (see `do
 1. **Anonymity is enforced on the server.** Before a round is Revealed, no API response may include
    submitter IDs, comments hidden by league settings, or anyone else's ballot. All submission and
    ballot reads go through one central visibility filter keyed on (round phase, requester). Every
-   new endpoint needs tests that prove it does not leak, across all phases and roles.
+   new endpoint needs tests that prove it does not leak, across all phases and roles. The filter is `visibleSongs` in `server/src/domain/visibility.ts`, and only
+   `domain/submissions.ts` may touch the stored submission documents. `visibility.guard.test.ts` fails when another
+   file does, or when a route about songs, submissions, playlists, ballots or results is added without being listed
+   there and in `api/anonymity.api.test.ts`.
 2. **The client never talks to Firestore directly.** Only the server does.
 3. **Scoring and game logic live in `shared/` as pure functions with unit tests.** Do not
    duplicate scoring logic in the client or server handlers.
