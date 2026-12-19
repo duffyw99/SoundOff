@@ -15,7 +15,13 @@ import {
 } from '../domain/joinRequests';
 import { changeInvite, createLeague, getInvite, getLeague, updateLeague } from '../domain/leagues';
 import { buildMe, canCreateLeagues } from '../domain/me';
-import { editSong, listMySubmissions, submitSong, swapSong } from '../domain/submissions';
+import {
+  editSong,
+  listMySubmissions,
+  listRoundSongs,
+  submitSong,
+  swapSong,
+} from '../domain/submissions';
 import { changeRound, launchLeague, listRounds, setRoundTheme } from '../domain/rounds';
 import { leaveLeague, listMembers, removeMember, setRole } from '../domain/members';
 import { getAppConfig, bootstrapOwner } from '../domain/setup';
@@ -310,6 +316,15 @@ export const apiRoutes: FastifyPluginAsync<ApiOptions> = async (app: FastifyInst
         },
       },
     };
+
+    secured.get<{ Params: Params }>('/leagues/:leagueId/rounds/:index/songs', async (request) =>
+      listRoundSongs(
+        ctx,
+        user(request).id,
+        request.params.leagueId ?? '',
+        request.params.index ?? '',
+      ),
+    );
 
     secured.get<{ Params: Params }>(
       '/leagues/:leagueId/rounds/:index/submissions/mine',

@@ -1,0 +1,110 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { buildApp } from '../app';
+import { makeHarness } from './testkit';
+
+/**
+ * These tests are the safety net for rule 1 (anonymity). They fail when somebody adds code that
+ * could send submission data around the central filter (`visibility.ts`), so that the person has
+ * to stop, route it through the filter, and add it to the anonymity matrix.
+ */
+
+const SRC = join(__dirname, '..');
+
+function sourceFiles(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) return sourceFiles(path);
+    return /\.tsx?$/.test(entry.name) ? [path] : [];
+  });
+}
+
+const isTest = (path: string) =>
+  /\.test\.ts$/.test(path) ||
+  /Contract\.ts$/.test(path) ||
+  /Kit\.ts$/.test(path) ||
+  /testkit\.ts$/.test(path);
+
+const rel = (path: string) => relative(SRC, path).replaceAll('\\', '/');
+
+describe('who may touch stored submissions', () => {
+  // Files allowed to name the stored shapes or the paths of the documents that hold them. To add
+  // one, route reads through `visibleSongs` and extend the anonymity matrix first.
+  const ALLOWED = new Set([
+    'domain/docs.ts',
+    'domain/paths.ts',
+    'domain/submissions.ts',
+    'domain/visibility.ts',
+  ]);
+  const PATTERN = /paths\.entr(y|ies)\b|\bEntryDoc\b|\bSubmissionDoc\b/;
+
+  it('only the submissions code and the filter use the stored submission documents', () => {
+    const offenders = sourceFiles(SRC)
+      .filter((f) => !isTest(f))
+      .filter((f) => PATTERN.test(readFileSync(f, 'utf8')))
+      .map(rel)
+      .filter((f) => !ALLOWED.has(f));
+    expect(offenders).toEqual([]);
+  });
+
+  it('reads the whole set of a round’s songs in exactly one place, which applies the filter', () => {
+    const text = readFileSync(join(SRC, 'domain/submissions.ts'), 'utf8');
+    expect(text.match(/paths\.entries\(/g)).toHaveLength(1);
+    const body = text.slice(text.indexOf('export async function listRoundSongs'));
+    expect(body.indexOf('paths.entries(')).toBeGreaterThan(-1);
+    expect(body.indexOf('visibleSongs(')).toBeGreaterThan(body.indexOf('paths.entries('));
+  });
+
+  it('the filter file imports nothing that can read the database', () => {
+    const text = readFileSync(join(SRC, 'domain/visibility.ts'), 'utf8');
+    expect(text).not.toMatch(/from '\.\.?\/(db|api)|ctx\./);
+  });
+
+  it('only the submissions code reads another route’s song data from claims or entries', () => {
+    const offenders = sourceFiles(SRC)
+      .filter((f) => !isTest(f))
+      .filter((f) => /paths\.claim\b/.test(readFileSync(f, 'utf8')))
+      .map(rel)
+      .filter((f) => f !== 'domain/paths.ts' && f !== 'domain/submissions.ts');
+    expect(offenders).toEqual([]);
+  });
+});
+
+describe('routes that carry song data', () => {
+  // Every route whose path mentions songs, submissions, playlists, ballots or results. A new one
+  // fails this test until it is listed here, which is the prompt to put it in the anonymity matrix
+  // (`api/anonymity.api.test.ts`).
+  const COVERED = [
+    'GET /api/leagues/:leagueId/rounds/:index/songs',
+    'GET /api/leagues/:leagueId/rounds/:index/submissions/mine',
+    'PATCH /api/leagues/:leagueId/rounds/:index/submissions/:submissionId',
+    'POST /api/leagues/:leagueId/rounds/:index/submissions',
+    'PUT /api/leagues/:leagueId/rounds/:index/submissions/:submissionId',
+  ];
+
+  it('are all listed, so none is added without being checked', async () => {
+    const h = makeHarness();
+    const app = buildApp({
+      api: {
+        ctx: h.ctx,
+        leagueCreation: 'owner',
+        ownerSetupToken: undefined,
+        secureCookies: false,
+      },
+    });
+    const found: string[] = [];
+    app.addHook('onRoute', (route) => {
+      const methods = Array.isArray(route.method) ? route.method : [route.method];
+      for (const method of methods) {
+        if (method === 'HEAD' || method === 'OPTIONS') continue;
+        if (/song|submission|playlist|ballot|result|track|pick|vote|standing/i.test(route.url)) {
+          found.push(`${method} ${route.url}`);
+        }
+      }
+    });
+    await app.ready();
+    await app.close();
+    expect(found.sort()).toEqual([...COVERED].sort());
+  });
+});

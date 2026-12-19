@@ -133,9 +133,9 @@ Ready to turn into GitHub issues with `python3 scripts/create-issues.py docs/iss
 **Refs:** FR-5.8, FR-3.5, rule 1 in `CLAUDE.md`
 
 **Tasks**
-- [ ] One central visibility filter keyed on (round phase, requester) that every submission read goes through
-- [ ] Tests across all phases and roles (member, admin, owner, non-member): before the reveal, no response contains another player's submission or any submitter ID, including admins and the owner
-- [ ] A test that fails if a new route returns submission data without using the filter
+- [x] One central visibility filter keyed on (round phase, requester) that every submission read goes through
+- [x] Tests across all phases and roles (member, admin, owner, non-member): before the reveal, no response contains another player's submission or any submitter ID, including admins and the owner
+- [x] A test that fails if a new route returns submission data without using the filter
 
 **Acceptance criteria**
 - An admin cannot see who submitted what before the reveal

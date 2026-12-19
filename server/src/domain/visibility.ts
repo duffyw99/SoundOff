@@ -1,0 +1,73 @@
+import type { CommentVisibility, RoundPhase, SongView } from '@soundoff/shared';
+import type { EntryDoc, SubmissionDoc } from './docs';
+
+/**
+ * THE visibility filter (rule 1 in CLAUDE.md, NFR-1). Every read of a round's songs goes through
+ * `visibleSongs`, and nothing else in the server may turn stored submissions into something that
+ * is sent to a person. `visibility.guard.test.ts` fails if another file reads them.
+ *
+ * What a requester may see, by the round's phase (the same for owners and admins):
+ *  - scheduled, submission: only their own songs.
+ *  - voting: every song, with no submitter. Other players' comments only if the league shows
+ *    comments anonymously. Their own songs are marked `mine`.
+ *  - revealed: every song, with its submitter and comment.
+ *
+ * The result is built field by field, so a field added to a stored document is never sent by
+ * accident, and the submitter's ID is only ever written in the revealed branch.
+ */
+export interface VisibilityInput {
+  phase: RoundPhase;
+  requesterId: string;
+  commentVisibility: CommentVisibility;
+  entries: readonly EntryDoc[];
+  /** Display names by user ID. Only read once the round is revealed. */
+  names: ReadonlyMap<string, string>;
+}
+
+const FORMER_MEMBER = 'Former member';
+
+function build(song: SubmissionDoc, mine: boolean, comment: string | null): SongView {
+  return {
+    id: song.id,
+    trackId: song.trackId,
+    url: song.url,
+    title: song.title,
+    artist: song.artist,
+    channelTitle: song.channelTitle,
+    durationSeconds: song.durationSeconds,
+    thumbnailUrl: song.thumbnailUrl,
+    comment,
+    mine,
+  };
+}
+
+export function visibleSongs(input: VisibilityInput): SongView[] {
+  const { phase, requesterId, commentVisibility, entries, names } = input;
+  const all = entries.flatMap((e) => e.submissions);
+  const views: SongView[] = [];
+
+  for (const song of all) {
+    const mine = song.userId === requesterId;
+    switch (phase) {
+      case 'scheduled':
+      case 'submission':
+        if (mine) views.push(build(song, true, song.comment));
+        break;
+      case 'voting':
+        views.push(
+          build(song, mine, mine || commentVisibility === 'anonymous' ? song.comment : null),
+        );
+        break;
+      case 'revealed':
+        views.push({
+          ...build(song, mine, song.comment),
+          submitter: { id: song.userId, displayName: names.get(song.userId) ?? FORMER_MEMBER },
+        });
+        break;
+    }
+  }
+
+  // The stored order follows the submitter's ID, and creation order follows who was quicker, so
+  // neither may show through. Song IDs are random, so ordering by them tells nothing.
+  return views.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+}
