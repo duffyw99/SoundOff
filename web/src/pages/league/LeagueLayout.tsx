@@ -68,6 +68,11 @@ export function LeagueLayout() {
           )}
         </NavLink>
       )}
+      {admin && (
+        <NavLink className="tab" to={`${base}/rounds`}>
+          Rounds
+        </NavLink>
+      )}
       <NavLink className="tab" to={`${base}/members`}>
         Members
       </NavLink>
@@ -114,7 +119,15 @@ export function LeagueIndex() {
           <Link to={`/leagues/${league.id}/requests`}>Review requests</Link>
         </Notice>
       )}
-      <p>Rounds and playlists arrive in the next milestone.</p>
+      {admin ? (
+        <p>
+          <Link to={`/leagues/${league.id}/rounds`}>
+            {league.launched ? 'See the rounds and their themes' : 'Launch the league'}
+          </Link>
+        </p>
+      ) : (
+        <p>Rounds and playlists arrive in the next milestone.</p>
+      )}
     </div>
   );
 }

@@ -31,6 +31,16 @@ const clockTo = (w: World, offsetDays: number) =>
 const roundDoc = async (w: World, index: number) =>
   (await w.h.ctx.db.get<RoundDoc>(paths.round(w.league.id, index))) as RoundDoc;
 
+describe('the league view', () => {
+  it('says whether the league has been launched', async () => {
+    const h = makeHarness();
+    const base = await seedLeague(h);
+    expect((await getLeague(h.ctx, base.owner.id, base.league.id)).launched).toBe(false);
+    await launchLeague(h.ctx, base.owner.id, base.league.id, STARTS_AT);
+    expect((await getLeague(h.ctx, base.owner.id, base.league.id)).launched).toBe(true);
+  });
+});
+
 describe('launching', () => {
   it('creates every round back to back from the start time', async () => {
     const w = await launched({ rounds: 4, submissionDays: 3, votingDays: 4 });

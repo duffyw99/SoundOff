@@ -43,6 +43,7 @@ function toView(
     role: member.role,
     createdAt: league.createdAt,
     settings: league.settings,
+    launched: league.launch !== undefined,
   };
   if (includeInvite) view.inviteToken = league.inviteToken;
   return view;

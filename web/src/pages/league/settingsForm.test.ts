@@ -45,3 +45,25 @@ describe('settings form', () => {
     expect(on.ok || Object.keys(on.errors)).toEqual(['downvotePool']);
   });
 });
+
+describe('pacing and theme style', () => {
+  it('start from the league’s settings', () => {
+    const f = toForm('Friday Picks', {
+      ...DEFAULT_LEAGUE_SETTINGS,
+      pacing: 'dynamic',
+      themeStyle: 'kingOfTheHill',
+    });
+    expect([f.pacing, f.themeStyle]).toEqual(['dynamic', 'kingOfTheHill']);
+  });
+
+  it('are sent back as chosen', () => {
+    const result = parseForm(
+      { ...form(), pacing: 'dynamic', themeStyle: 'kingOfTheHill' },
+      DEFAULT_LEAGUE_SETTINGS,
+    );
+    expect(result.ok && [result.settings.pacing, result.settings.themeStyle]).toEqual([
+      'dynamic',
+      'kingOfTheHill',
+    ]);
+  });
+});

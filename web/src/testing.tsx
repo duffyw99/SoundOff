@@ -86,6 +86,7 @@ export const leagueFixture = (over: Record<string, unknown> = {}) => ({
   role: 'owner',
   createdAt: '2026-12-01T00:00:00.000Z',
   settings: DEFAULT_LEAGUE_SETTINGS,
+  launched: false,
   inviteToken: 'T'.repeat(32),
   ...over,
 });
@@ -99,3 +100,29 @@ export function renderApp(path: string) {
     </MemoryRouter>,
   );
 }
+
+/** A round as the rounds API returns it. Round 1 opens at `firstOpen`, three days of each phase. */
+export function roundFixture(index: number, over: Record<string, unknown> = {}) {
+  const day = 24 * 60 * 60 * 1000;
+  const opens = Date.parse('2099-03-01T18:00:00.000Z') + (index - 1) * 7 * day;
+  return {
+    index,
+    phase: 'scheduled',
+    submissionOpensAt: new Date(opens).toISOString(),
+    submissionClosesAt: new Date(opens + 3 * day).toISOString(),
+    votingClosesAt: new Date(opens + 7 * day).toISOString(),
+    version: 1,
+    theme: null,
+    canEditTheme: true,
+    ...over,
+  };
+}
+
+export const roundsFixture = (
+  count: number,
+  over: (index: number) => Record<string, unknown> = () => ({}),
+) => ({
+  launched: true,
+  startsAt: '2099-03-01T18:00:00.000Z',
+  rounds: Array.from({ length: count }, (_, i) => roundFixture(i + 1, over(i + 1))),
+});

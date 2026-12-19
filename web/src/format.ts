@@ -40,3 +40,31 @@ export function formatDate(iso: string): string {
     day: 'numeric',
   });
 }
+
+/** "Fri, Dec 11, 6:00 PM" in the viewer's own time zone. The year is added for other years. */
+export function formatDateTime(iso: string, now: Date = new Date()): string {
+  const date = new Date(iso);
+  return date.toLocaleString(undefined, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    ...(date.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' as const }),
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
+
+const two = (n: number) => String(n).padStart(2, '0');
+
+/** A date as the "YYYY-MM-DDTHH:mm" text a date-and-time field uses, in local time. */
+export function toLocalInput(date: Date): string {
+  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}T${two(date.getHours())}:${two(date.getMinutes())}`;
+}
+
+/** Tomorrow at 6 PM local time: a sensible first suggestion for a league's start. */
+export function suggestedStart(now: Date = new Date()): string {
+  const start = new Date(now);
+  start.setDate(start.getDate() + 1);
+  start.setHours(18, 0, 0, 0);
+  return toLocalInput(start);
+}

@@ -167,10 +167,10 @@ main:focus {
 }
 @media (max-width: 24rem) {
   .tabs {
-    gap: 0.8rem;
+    gap: 0.65rem;
   }
   .tab {
-    font-size: 0.95rem;
+    font-size: 0.9rem;
   }
 }
 @media (max-width: 21.5rem) {
@@ -390,4 +390,20 @@ details.fold summary {
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* ---- rounds ---- */
+.round-title {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.theme-line {
+  margin: 0.4rem 0 0;
+  overflow-wrap: anywhere;
+}
+.theme-line p {
+  margin: 0.2rem 0;
+}
+.empty-theme {
+  color: var(--muted);
 }

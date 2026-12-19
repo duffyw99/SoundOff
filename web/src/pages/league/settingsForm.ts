@@ -1,5 +1,5 @@
 import { resolveLeagueSettings } from '@soundoff/shared';
-import type { LeagueSettings } from '@soundoff/shared';
+import type { LeagueSettings, Pacing, ThemeStyle } from '@soundoff/shared';
 
 /** The form keeps everything as text so half-typed numbers are not lost. */
 export interface SettingsForm {
@@ -12,6 +12,8 @@ export interface SettingsForm {
   downvotePool: string;
   commentVisibility: 'anonymous' | 'hidden';
   duplicateArtist: 'off' | 'warn' | 'block';
+  pacing: Pacing;
+  themeStyle: ThemeStyle;
   submissionDays: string;
   votingDays: string;
   maxSongMinutes: string;
@@ -29,6 +31,8 @@ export function toForm(name: string, s: LeagueSettings): SettingsForm {
     downvotePool: String(s.downvotePool),
     commentVisibility: s.commentVisibility,
     duplicateArtist: s.duplicateArtist,
+    pacing: s.pacing,
+    themeStyle: s.themeStyle,
     submissionDays: String(s.submissionDays),
     votingDays: String(s.votingDays),
     maxSongMinutes: String(s.maxSongSeconds / 60),
@@ -64,6 +68,8 @@ export function parseForm(form: SettingsForm, base: LeagueSettings): ParseResult
       downvotePool: form.downvotesEnabled ? whole(form.downvotePool) : 0,
       commentVisibility: form.commentVisibility,
       duplicateArtist: form.duplicateArtist,
+      pacing: form.pacing,
+      themeStyle: form.themeStyle,
       submissionDays: whole(form.submissionDays),
       votingDays: whole(form.votingDays),
       maxSongSeconds: Math.round(Number(form.maxSongMinutes) * 60),
