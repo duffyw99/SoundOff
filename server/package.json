@@ -9,8 +9,8 @@
     "@fastify/static": "^11.0.0",
     "@google-cloud/firestore": "^9.4.1",
     "@soundoff/shared": "*",
-    "fastify": "^5.12.8",
-    "google-auth-library": "^11.4.0"
+    "fastify": "^5.12.10",
+    "google-auth-library": "^11.4.1"
   },
   "scripts": {
     "dev": "tsx watch src/index.ts",
@@ -22,8 +22,8 @@
     "build": "node build.mjs"
   },
   "devDependencies": {
-    "@types/node": "^22.20.7",
+    "@types/node": "^22.20.8",
     "esbuild": "^0.28.2",
-    "tsx": "^4.23.15"
+    "tsx": "^4.23.16"
   }
 }
