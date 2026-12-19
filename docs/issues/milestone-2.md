@@ -7,7 +7,8 @@ Ready to turn into GitHub issues with `python3 scripts/create-issues.py docs/iss
 **Public repo reminder:** never put real project IDs, URLs, tokens, API keys, or people's names in issues or commits.
 
 **Decisions made for this milestone**
-- **Auto-scheduled rounds.** When an admin launches a league they pick a start date and time. The app generates all of the league's rounds back to back from it: each round's submission phase runs `submissionDays`, its voting phase runs `votingDays`, and the next round opens the moment the previous round's voting closes (steady pacing, FR-3.2).
+- **Auto-scheduled rounds.** When an admin launches a league they pick a start date and time. The app generates all of the league's rounds back to back from it: each round's submission phase runs `submissionDays`, its voting phase runs `votingDays`, and the next round opens the moment the previous round's voting closes (FR-3.2).
+- **Pacing choice.** The league's `pacing` setting is `steady` (an early advance moves nothing else) or `dynamic` (an early advance moves everything after it earlier by the time saved). Chosen before launch.
 - **Themes are editable until their round opens.** Rounds start with an empty or preset theme; admins fill them in any time before that round's submission phase begins (FR-4.3).
 - **YouTube key from Secret Manager.** Video checks use the YouTube Data API with a key stored in Secret Manager. Tests and local development use a fake provider, so no key is ever needed outside the deployed service.
 - **King of the Hill theme style (FR-4.4, FR-4.6).** A league setting chosen before launch: admins set the themes of rounds 1 and 2; the winner of round N sets round N+2's theme during round N+1 (the offset is two rounds). Admins can always override a not-yet-open round. If no theme is set in time, the tick picks an unused preset so the schedule never waits. The winner is only known once scoring exists (Milestone 4), so M2 builds the rule and tests it with an injected winner.
@@ -21,9 +22,9 @@ Ready to turn into GitHub issues with `python3 scripts/create-issues.py docs/iss
 **Refs:** FR-3.1 to FR-3.5, FR-4.1 to FR-4.5, FR-5.1 to FR-5.9
 
 **Tasks**
-- [ ] Add the launch and auto-schedule rules (start instant, back-to-back rounds, what changes if settings change after launch)
-- [ ] Describe round states (scheduled, submission, voting, revealed) and which actions are allowed in each
-- [ ] Update the data model, API list and Milestone 2 plan in `docs/requirements.md`
+- [x] Add the launch and auto-schedule rules (start instant, back-to-back rounds, what changes if settings change after launch)
+- [x] Describe round states (scheduled, submission, voting, revealed) and which actions are allowed in each
+- [x] Update the data model, API list and Milestone 2 plan in `docs/requirements.md`
 
 **Acceptance criteria**
 - A reader can tell what an admin can change, and when, for every round state
@@ -36,8 +37,8 @@ Ready to turn into GitHub issues with `python3 scripts/create-issues.py docs/iss
 **Refs:** FR-3.1, FR-3.2
 
 **Tasks**
-- [ ] Pure function in `shared/`: given a start instant and league settings, return every round's `submissionOpensAt`, `submissionClosesAt` and `votingClosesAt`
-- [ ] Tests: round count, back-to-back boundaries, 1 and 14 day extremes, daylight-saving changes (times are instants, so lengths stay exact), start in the past is refused
+- [x] Pure function in `shared/`: given a start instant and league settings, return every round's `submissionOpensAt`, `submissionClosesAt` and `votingClosesAt`
+- [x] Tests: round count, back-to-back boundaries, 1 and 14 day extremes, daylight-saving changes (times are instants, so lengths stay exact), start in the past is refused
 
 **Acceptance criteria**
 - No gaps or overlaps between rounds; the same input always gives the same schedule
@@ -50,10 +51,10 @@ Ready to turn into GitHub issues with `python3 scripts/create-issues.py docs/iss
 **Refs:** FR-3.3, FR-3.4, rule 4 in `CLAUDE.md`
 
 **Tasks**
-- [ ] Pure transition function: scheduled → submission → voting → revealed, driven by the current time, with a phase version number
-- [ ] Manual advance and deadline extension as transitions with the same rules
-- [ ] A transition applied twice, or concurrently, changes the round once
-- [ ] Tests for idempotency, late delivery, extending past the next round's start, and advancing early
+- [x] Pure transition function: scheduled → submission → voting → revealed, driven by the current time, with a phase version number
+- [x] Manual advance and deadline extension as transitions with the same rules
+- [x] A transition applied twice, or concurrently, changes the round once
+- [x] Tests for idempotency, late delivery, extending past the next round's start, and advancing early
 
 **Acceptance criteria**
 - Every state and action pair is covered; a repeated action is a no-op, not an error
@@ -71,7 +72,7 @@ Ready to turn into GitHub issues with `python3 scripts/create-issues.py docs/iss
 - [ ] `GET` rounds (members; nothing a member should not see), `PATCH` a round's theme (admin, only before it opens)
 - [ ] `POST` extend and advance (admin); both go through the state machine in one transaction
 - [ ] Settings that affect the schedule (rounds, days) and the theme style are locked after launch (FR-2.2)
-- [ ] New league setting `themeStyle`: `admin` (default) or `kingOfTheHill`, validated in `shared/` with the other settings
+- [x] New league setting `themeStyle`: `admin` (default) or `kingOfTheHill`, validated in `shared/` with the other settings
 
 **Acceptance criteria**
 - Non-members get "not found"; members cannot change anything; two admins acting at once change the round once
@@ -84,8 +85,8 @@ Ready to turn into GitHub issues with `python3 scripts/create-issues.py docs/iss
 **Refs:** FR-4.2
 
 **Tasks**
-- [ ] A fixed list of original preset themes in four categories (rules and constraints, vibe and situation, personal and storytelling, challenge and niche) with title and description
-- [ ] Tests that titles are unique and within length limits
+- [x] A fixed list of original preset themes in four categories (rules and constraints, vibe and situation, personal and storytelling, challenge and niche) with title and description
+- [x] Tests that titles are unique and within length limits
 
 **Acceptance criteria**
 - Presets are original text written for this project, not copied from another service
@@ -149,7 +150,7 @@ Ready to turn into GitHub issues with `python3 scripts/create-issues.py docs/iss
 **Tasks**
 - [ ] "Rounds" tab for admins: launch form (start date and time in local time, with the generated schedule previewed before confirming)
 - [ ] Round list with dates and states; theme editor with the preset library as a starting point
-- [ ] Theme style choice on the launch form, with a one-line explanation of King of the Hill
+- [ ] Pacing choice (Steady or Dynamic) and theme style choice on the launch form, each with a one-line explanation
 - [ ] In King of the Hill leagues, the schedule preview shows which rounds the admin must set (1 and 2) and that later ones are set by the previous winners
 - [ ] Clear errors, keyboard and screen-reader support, light and dark themes
 
@@ -180,7 +181,7 @@ Ready to turn into GitHub issues with `python3 scripts/create-issues.py docs/iss
 **Refs:** FR-3.3
 
 **Tasks**
-- [ ] Extend a deadline and advance a phase, each behind a confirmation that says what will happen
+- [ ] Extend a deadline and advance a phase, each behind a confirmation that says what will happen (in a Dynamic league: which later rounds move earlier and to when)
 - [ ] Show the effect on following rounds when an extension pushes them back
 
 **Acceptance criteria**
@@ -210,9 +211,9 @@ Ready to turn into GitHub issues with `python3 scripts/create-issues.py docs/iss
 **Depends on:** M2-3, M2-4, M2-5
 
 **Tasks**
-- [ ] Pure function in `shared/`: who may set the theme of round K, and when. Admins: any round that has not opened. Winner of round K-2: only for K of 3 or more, only after round K-2 is revealed, only until round K opens. Nobody else.
-- [ ] Pure function for the automatic fallback: pick an unused preset theme, the same way every time for the same league and round
-- [ ] Tests: the offset (round 3 is set by round 1's winner), rounds 1 and 2 are admin-only, a non-winner is refused, the winner is refused after the round opens, admin override, void round, winner who left the league, league with 1 or 2 rounds
+- [x] Pure function in `shared/`: who may set the theme of round K, and when. Admins: any round that has not opened. Winner of round K-2: only for K of 3 or more, only after round K-2 is revealed, only until round K opens. Nobody else.
+- [x] Pure function for the automatic fallback: pick an unused preset theme, the same way every time for the same league and round
+- [x] Tests: the offset (round 3 is set by round 1's winner), rounds 1 and 2 are admin-only, a non-winner is refused, the winner is refused after the round opens, admin override, void round, winner who left the league, league with 1 or 2 rounds
 - [ ] `PATCH` round theme accepts the winner as well as admins in King of the Hill leagues, and records who set it (`themeSetBy`); a winner is told "not found" for rounds they may not edit
 - [ ] The scheduled tick and the state machine apply the fallback when a round opens with no theme, and record that it was automatic
 - [ ] Web: the winner sees "You won last round: choose the theme for round K" on home and on the round page, with the theme editor and presets; admins see the same round marked "waiting for the winner" with a link to override

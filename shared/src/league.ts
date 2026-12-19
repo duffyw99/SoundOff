@@ -3,6 +3,13 @@
 export type LeagueRole = 'owner' | 'admin' | 'member';
 export type DuplicateArtistMode = 'off' | 'warn' | 'block';
 export type CommentVisibility = 'anonymous' | 'hidden';
+/**
+ * How rounds react when an admin ends a phase early. Steady keeps every later phase on its
+ * scheduled time; dynamic moves everything after it earlier by the time saved.
+ */
+export type Pacing = 'steady' | 'dynamic';
+/** Who chooses round themes: admins only, or also the previous winner ("King of the Hill"). */
+export type ThemeStyle = 'admin' | 'kingOfTheHill';
 
 export interface LeagueSettings {
   rounds: number;
@@ -13,7 +20,8 @@ export interface LeagueSettings {
   downvotePool: number;
   commentVisibility: CommentVisibility;
   duplicateArtist: DuplicateArtistMode;
-  pacing: 'steady';
+  pacing: Pacing;
+  themeStyle: ThemeStyle;
   submissionDays: number;
   votingDays: number;
   maxSongSeconds: number;
@@ -31,6 +39,7 @@ export const DEFAULT_LEAGUE_SETTINGS: LeagueSettings = {
   commentVisibility: 'anonymous',
   duplicateArtist: 'warn',
   pacing: 'steady',
+  themeStyle: 'admin',
   submissionDays: 3,
   votingDays: 4,
   maxSongSeconds: 600,
@@ -64,6 +73,8 @@ export function resolveLeagueSettings(
   }
 
   const s: Record<string, unknown> = { ...base, ...patch };
+  // Leagues saved before this setting existed have no value: they use the default.
+  if (s.themeStyle === undefined) s.themeStyle = DEFAULT_LEAGUE_SETTINGS.themeStyle;
 
   if (!isInt(s.rounds, 1, 100)) errors.push('rounds must be a whole number from 1 to 100');
   if (!isInt(s.songsPerPlayer, 1, 10))
@@ -95,7 +106,12 @@ export function resolveLeagueSettings(
   ) {
     errors.push('duplicateArtist must be "off", "warn" or "block"');
   }
-  if (s.pacing !== 'steady') errors.push('pacing must be "steady" (other styles come later)');
+  if (s.themeStyle !== 'admin' && s.themeStyle !== 'kingOfTheHill') {
+    errors.push('themeStyle must be "admin" or "kingOfTheHill"');
+  }
+  if (s.pacing !== 'steady' && s.pacing !== 'dynamic') {
+    errors.push('pacing must be "steady" or "dynamic"');
+  }
   if (!isInt(s.submissionDays, 1, 14))
     errors.push('submissionDays must be a whole number from 1 to 14');
   if (!isInt(s.votingDays, 1, 14)) errors.push('votingDays must be a whole number from 1 to 14');
