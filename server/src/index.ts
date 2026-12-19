@@ -10,6 +10,7 @@ import { MemoryDb } from './db/memoryDb';
 import { selectDatabase } from './db/select';
 import { findDevEnvFile } from './env';
 import { cloudLoggerOptions } from './logging';
+import { selectMusicProvider } from './music/select';
 import { createGoogleVerifier, createTickAuthorizer, loadTickAuthSettings } from './tick/auth';
 
 // Local development: read settings from a git-ignored .env file. Never done in production, where
@@ -41,12 +42,22 @@ const db: Db =
 // Throws (so the server does not start) if a required secret is missing in production.
 const apiConfig = loadApiConfig(process.env);
 
+// Throws if the fake provider is requested in production. A missing YouTube key does not stop the
+// server: song lookups are refused with a clear message instead.
+const music = selectMusicProvider(process.env);
+
 const app = buildApp({
   logger: cloudLoggerOptions(process.env.LOG_LEVEL ?? 'info'),
   ...(existsSync(staticDir) ? { staticDir } : {}),
   trustProxy: apiConfig.trustProxy,
   api: {
-    ctx: { db, now: () => new Date(), token: randomToken, pepper: apiConfig.pepper },
+    ctx: {
+      db,
+      now: () => new Date(),
+      token: randomToken,
+      pepper: apiConfig.pepper,
+      music: music.provider,
+    },
     leagueCreation: apiConfig.leagueCreation,
     ownerSetupToken: apiConfig.ownerSetupToken,
     secureCookies: apiConfig.secureCookies,
@@ -57,7 +68,7 @@ const app = buildApp({
 if (databaseKind === 'memory') {
   app.log.warn('Using the in-memory database: all data is lost when the server stops.');
 }
-for (const warning of apiConfig.warnings) app.log.warn(warning);
+for (const warning of [...apiConfig.warnings, ...music.warnings]) app.log.warn(warning);
 if (!apiConfig.ownerSetupToken) {
   app.log.info('OWNER_SETUP_TOKEN is not set: the one-time owner setup endpoint is disabled.');
 }

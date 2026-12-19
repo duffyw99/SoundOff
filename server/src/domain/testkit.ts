@@ -1,6 +1,7 @@
 import { randomToken } from '../auth/tokens';
 import type { Db } from '../db/db';
 import { MemoryDb } from '../db/memoryDb';
+import { createFakeProvider } from '../music/fake';
 import type { Ctx } from './context';
 import { createLeague } from './leagues';
 import { decideRequest, requestToJoin } from './joinRequests';
@@ -16,6 +17,7 @@ export function makeHarness(start = new Date('2026-12-10T12:00:00.000Z'), db: Db
     now: () => new Date(nowMs),
     token: randomToken,
     pepper: 'test-pepper',
+    music: createFakeProvider(),
   };
   return {
     ctx,

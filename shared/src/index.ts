@@ -24,3 +24,4 @@ export * from './schedule';
 export * from './roundPhase';
 export * from './themePresets';
 export * from './themes';
+export * from './music';

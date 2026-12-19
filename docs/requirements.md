@@ -137,6 +137,8 @@ Each round moves through a state machine: **Scheduled → Submission → Voting 
 | FR-5.7 | A player can add an optional comment, and can swap the song or edit the comment until the submission deadline. | M |
 | FR-5.8 | Submissions and their submitters are never visible to other players before the reveal. A player sees only their own submissions. | M |
 | FR-5.9 | Songs longer than an admin-set maximum duration (default 10 minutes) are rejected, to keep listening time reasonable. | S |
+| FR-5.11 | Song lookups go through one `MusicProvider` interface. A link is checked with a single `videos.list` call (never `search.list`). A song is refused if it is not found, private, not embeddable, a live stream, too long, or blocked in any country listed in the league's `memberRegions`. When regions are checked, the "might not play everywhere" warning is dropped. Thumbnails are derived from the video ID, not stored. | M |
+| FR-5.12 | If song lookup is unavailable (no API key, daily quota used up, network trouble), the server still runs. Submissions are refused with a clear message and nothing else is affected. | S |
 | FR-5.10 | A "previously played" tag with the earlier round and score. | L |
 
 ### 4.6 Playlist and Playback

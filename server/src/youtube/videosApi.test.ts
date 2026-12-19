@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MAX_IDS_PER_REQUEST, YouTubeApiError, fetchVideos, type FetchLike } from './videosApi';
 
 const KEY = 'test-key-not-a-real-secret';
@@ -139,5 +139,20 @@ describe('fetchVideos', () => {
     });
     expect(urls[0]!.origin).toBe('http://localhost:9999');
     expect(urls[0]!.pathname).toBe('/videos');
+  });
+});
+
+describe('default request', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('gives up on a stuck connection after a time limit', async () => {
+    let signal: AbortSignal | undefined;
+    vi.stubGlobal('fetch', async (_url: unknown, init?: { signal?: AbortSignal }) => {
+      signal = init?.signal;
+      return { ok: true, status: 200, json: async () => ({ items: [] }) };
+    });
+    await fetchVideos(['abcdefghijk'], { apiKey: KEY });
+    expect(signal).toBeInstanceOf(AbortSignal);
+    expect(signal?.aborted).toBe(false);
   });
 });
