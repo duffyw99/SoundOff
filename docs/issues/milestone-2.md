@@ -181,8 +181,8 @@ Ready to turn into GitHub issues with `python3 scripts/create-issues.py docs/iss
 **Refs:** FR-3.3
 
 **Tasks**
-- [ ] Extend a deadline and advance a phase, each behind a confirmation that says what will happen (in a Dynamic league: which later rounds move earlier and to when)
-- [ ] Show the effect on following rounds when an extension pushes them back
+- [x] Extend a deadline and advance a phase, each behind a confirmation that says what will happen (in a Dynamic league: which later rounds move earlier and to when)
+- [x] Show the effect on following rounds when an extension pushes them back
 
 **Acceptance criteria**
 - An admin cannot trigger an action twice by double-clicking

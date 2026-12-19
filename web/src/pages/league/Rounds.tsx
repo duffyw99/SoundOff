@@ -15,10 +15,12 @@ import { api } from '../../api';
 import { PacingField, ThemeStyleField } from '../../components/leagueChoices';
 import { Button, Field, Loading, Notice, Tag } from '../../components/ui';
 import { formatDateTime, suggestedStart } from '../../format';
-import { useAsync } from '../../hooks';
+import { useAsync, useNow } from '../../hooks';
 import { usePageTitle } from '../../title';
 import { useLeague } from './context';
-import { PHASE_LABEL } from './roundState';
+import { RoundControls } from './RoundControls';
+import type { Outcome } from './RoundControls';
+import { PHASE_LABEL, phaseNow } from './roundState';
 
 /** The rounds an admin always sets themselves, in a King of the Hill league (FR-4.4). */
 const ADMIN_ROUNDS_IN_KING_OF_THE_HILL = 2;
@@ -284,6 +286,9 @@ function RoundList({
   onChanged: (data: RoundsResponse) => void;
   onStale: () => void;
 }) {
+  const now = useNow();
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const outcomeBox = useRef<HTMLDivElement>(null);
   const [editing, setEditing] = useState<number | null>(null);
   const editButtons = useRef(new Map<number, HTMLButtonElement>());
   const [returnFocus, setReturnFocus] = useState<number | null>(null);
@@ -296,6 +301,9 @@ function RoundList({
       setReturnFocus(null);
     }
   }, [editing, returnFocus]);
+
+  // A result is announced and focused, so it is found even when the row it came from has changed.
+  useEffect(() => outcomeBox.current?.focus(), [outcome]);
 
   const needThemes = data.rounds.filter(
     (r) =>
@@ -317,6 +325,11 @@ function RoundList({
         Members see a round’s theme when the round opens.
         {kingOfTheHill && ' In King of the Hill, winners set later themes as they win.'}
       </p>
+      {outcome && (
+        <div ref={outcomeBox} tabIndex={-1}>
+          <Notice kind={outcome.kind}>{outcome.message}</Notice>
+        </div>
+      )}
       {needThemes > 0 && (
         <Notice>
           {needThemes} {needThemes === 1 ? 'round still needs' : 'rounds still need'} a theme. A
@@ -340,6 +353,23 @@ function RoundList({
               {formatDateTime(round.votingClosesAt)}
             </p>
             <ThemeLine round={round} kingOfTheHill={kingOfTheHill} />
+            {(() => {
+              const phase = phaseNow(round, now);
+              return phase === 'submission' || phase === 'voting' ? (
+                <RoundControls
+                  key={`${round.index}:${phase}:${round.version}`}
+                  leagueId={league.id}
+                  rounds={data.rounds}
+                  round={round}
+                  phase={phase}
+                  pacing={league.settings.pacing}
+                  now={now}
+                  onChanged={onChanged}
+                  onStale={onStale}
+                  onOutcome={setOutcome}
+                />
+              ) : null;
+            })()}
             {editing === round.index ? (
               <ThemeEditor
                 leagueId={league.id}

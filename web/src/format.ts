@@ -73,6 +73,12 @@ export function suggestedStart(now: Date = new Date()): string {
 export function timeUntil(iso: string, now: Date = new Date()): string {
   const diff = Date.parse(iso) - now.getTime();
   if (diff < MINUTE) return 'less than a minute';
+  return formatSpan(diff);
+}
+
+/** A length of time, to the precision that matters: "2 days 3 hours", "5 hours 10 minutes", "12 minutes". */
+export function formatSpan(diff: number): string {
+  if (diff < MINUTE) return 'less than a minute';
   const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`;
   const days = Math.floor(diff / DAY);
   const hours = Math.floor((diff % DAY) / HOUR);

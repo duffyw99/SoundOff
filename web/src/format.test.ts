@@ -6,6 +6,7 @@ import {
   timeAgo,
   timeLeft,
   toLocalInput,
+  formatSpan,
 } from './format';
 
 const now = new Date('2026-12-19T12:00:00Z');
@@ -75,5 +76,18 @@ describe('formatDateTime', () => {
     const other = formatDateTime(new Date(2028, 6, 4, 18, 0).toISOString(), current);
     expect(same).not.toContain('2027');
     expect(other).toContain('2028');
+  });
+});
+
+describe('formatSpan', () => {
+  const m = 60 * 1000;
+  it('keeps the two largest units that matter', () => {
+    expect(formatSpan(30 * 1000)).toBe('less than a minute');
+    expect(formatSpan(12 * m)).toBe('12 minutes');
+    expect(formatSpan(1 * m)).toBe('1 minute');
+    expect(formatSpan(60 * m)).toBe('1 hour');
+    expect(formatSpan(310 * m)).toBe('5 hours 10 minutes');
+    expect(formatSpan(24 * 60 * m)).toBe('1 day');
+    expect(formatSpan((2 * 24 * 60 + 3 * 60 + 40) * m)).toBe('2 days 3 hours');
   });
 });

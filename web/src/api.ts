@@ -106,6 +106,10 @@ export const api = {
     call<RoundsResponse>('POST', `${league(id)}/launch`, { startsAt }),
   setTheme: (id: string, index: number, theme: { title: string; description: string }) =>
     call<RoundsResponse>('PATCH', `${league(id)}/rounds/${index}/theme`, theme),
+  advanceRound: (id: string, index: number, from: 'submission' | 'voting') =>
+    call<RoundsResponse>('POST', `${league(id)}/rounds/${index}/advance`, { from }),
+  extendRound: (id: string, index: number, phase: 'submission' | 'voting', to: string) =>
+    call<RoundsResponse>('POST', `${league(id)}/rounds/${index}/extend`, { phase, to }),
   mySongs: (id: string, index: number) =>
     call<MySubmissionsResponse>('GET', `${league(id)}/rounds/${index}/submissions/mine`),
   previewSong: (id: string, index: number, link: string, replacing?: string) =>
