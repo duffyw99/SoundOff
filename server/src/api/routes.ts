@@ -15,6 +15,7 @@ import {
 } from '../domain/joinRequests';
 import { changeInvite, createLeague, getInvite, getLeague, updateLeague } from '../domain/leagues';
 import { buildMe, canCreateLeagues } from '../domain/me';
+import { editSong, listMySubmissions, submitSong, swapSong } from '../domain/submissions';
 import { changeRound, launchLeague, listRounds, setRoundTheme } from '../domain/rounds';
 import { leaveLeague, listMembers, removeMember, setRole } from '../domain/members';
 import { getAppConfig, bootstrapOwner } from '../domain/setup';
@@ -297,6 +298,72 @@ export const apiRoutes: FastifyPluginAsync<ApiOptions> = async (app: FastifyInst
           ),
       );
     }
+
+    // Each song lookup spends YouTube quota, so changes are limited per signed-in device.
+    const submitLimit = {
+      config: {
+        rateLimit: {
+          max: limits.submit ?? DEFAULT_RATE_LIMITS.submit ?? 20,
+          timeWindow: '1 minute',
+          keyGenerator: (request: FastifyRequest) =>
+            `submit:${request.cookies[DEVICE_COOKIE] ?? request.ip}`,
+        },
+      },
+    };
+
+    secured.get<{ Params: Params }>(
+      '/leagues/:leagueId/rounds/:index/submissions/mine',
+      async (request) =>
+        listMySubmissions(
+          ctx,
+          user(request).id,
+          request.params.leagueId ?? '',
+          request.params.index ?? '',
+        ),
+    );
+
+    secured.post<{ Params: Params }>(
+      '/leagues/:leagueId/rounds/:index/submissions',
+      submitLimit,
+      async (request, reply) => {
+        const result = await submitSong(
+          ctx,
+          user(request).id,
+          request.params.leagueId ?? '',
+          request.params.index ?? '',
+          bodyOf(request),
+        );
+        return reply.code(201).send(result);
+      },
+    );
+
+    secured.put<{ Params: Params }>(
+      '/leagues/:leagueId/rounds/:index/submissions/:submissionId',
+      submitLimit,
+      async (request) =>
+        swapSong(
+          ctx,
+          user(request).id,
+          request.params.leagueId ?? '',
+          request.params.index ?? '',
+          request.params.submissionId ?? '',
+          bodyOf(request),
+        ),
+    );
+
+    secured.patch<{ Params: Params }>(
+      '/leagues/:leagueId/rounds/:index/submissions/:submissionId',
+      submitLimit,
+      async (request) =>
+        editSong(
+          ctx,
+          user(request).id,
+          request.params.leagueId ?? '',
+          request.params.index ?? '',
+          request.params.submissionId ?? '',
+          bodyOf(request),
+        ),
+    );
 
     secured.post<{ Params: Params }>('/leagues/:leagueId/leave', async (request) => {
       await leaveLeague(ctx, user(request).id, request.params.leagueId ?? '');
