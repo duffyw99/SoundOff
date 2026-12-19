@@ -15,6 +15,7 @@ import {
 } from '../domain/joinRequests';
 import { changeInvite, createLeague, getInvite, getLeague, updateLeague } from '../domain/leagues';
 import { buildMe, canCreateLeagues } from '../domain/me';
+import { changeRound, launchLeague, listRounds, setRoundTheme } from '../domain/rounds';
 import { leaveLeague, listMembers, removeMember, setRole } from '../domain/members';
 import { getAppConfig, bootstrapOwner } from '../domain/setup';
 import { paths } from '../domain/paths';
@@ -256,6 +257,46 @@ export const apiRoutes: FastifyPluginAsync<ApiOptions> = async (app: FastifyInst
       });
       return { ok: true };
     });
+
+    secured.post<{ Params: Params }>('/leagues/:leagueId/launch', async (request, reply) => {
+      const result = await launchLeague(
+        ctx,
+        user(request).id,
+        request.params.leagueId ?? '',
+        bodyOf(request).startsAt,
+      );
+      return reply.code(201).send(result);
+    });
+
+    secured.get<{ Params: Params }>('/leagues/:leagueId/rounds', async (request) =>
+      listRounds(ctx, user(request).id, request.params.leagueId ?? ''),
+    );
+
+    secured.patch<{ Params: Params }>('/leagues/:leagueId/rounds/:index/theme', async (request) => {
+      const body = bodyOf(request);
+      return setRoundTheme(
+        ctx,
+        user(request).id,
+        request.params.leagueId ?? '',
+        request.params.index,
+        { title: body.title, description: body.description },
+      );
+    });
+
+    for (const kind of ['advance', 'extend'] as const) {
+      secured.post<{ Params: Params }>(
+        `/leagues/:leagueId/rounds/:index/${kind}`,
+        async (request) =>
+          changeRound(
+            ctx,
+            user(request).id,
+            request.params.leagueId ?? '',
+            request.params.index,
+            kind,
+            bodyOf(request),
+          ),
+      );
+    }
 
     secured.post<{ Params: Params }>('/leagues/:leagueId/leave', async (request) => {
       await leaveLeague(ctx, user(request).id, request.params.leagueId ?? '');

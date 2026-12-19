@@ -1,4 +1,5 @@
 import { randomToken } from '../auth/tokens';
+import type { Db } from '../db/db';
 import { MemoryDb } from '../db/memoryDb';
 import type { Ctx } from './context';
 import { createLeague } from './leagues';
@@ -8,10 +9,10 @@ import { bootstrapOwner } from './setup';
 export const DAY = 24 * 60 * 60 * 1000;
 
 /** A domain context on an in-memory database, with a clock the test controls. */
-export function makeHarness(start = new Date('2026-12-10T12:00:00.000Z')) {
+export function makeHarness(start = new Date('2026-12-10T12:00:00.000Z'), db: Db = new MemoryDb()) {
   let nowMs = start.getTime();
   const ctx: Ctx = {
-    db: new MemoryDb(),
+    db,
     now: () => new Date(nowMs),
     token: randomToken,
     pepper: 'test-pepper',

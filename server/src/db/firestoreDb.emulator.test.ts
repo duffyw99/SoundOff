@@ -1,5 +1,6 @@
 import type { Firestore } from '@google-cloud/firestore';
 import { afterAll, describe } from 'vitest';
+import { roundsContract } from '../domain/roundsContract';
 import { tickContract } from '../tick/tickContract';
 import { dbContract } from './dbContract';
 import { FirestoreDb, createFirestore } from './firestoreDb';
@@ -30,4 +31,6 @@ describe.skipIf(!emulatorRunning)('FirestoreDb against the Firestore emulator', 
   // projects apart), which starts empty.
   let projectCounter = 0;
   tickContract(() => open(`demo-tick-${Date.now()}-${projectCounter++}`));
+
+  roundsContract(() => open(`demo-rounds-${Date.now()}-${projectCounter++}`));
 });

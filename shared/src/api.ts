@@ -1,6 +1,8 @@
 /** Shapes of the JSON the server sends and the web app reads. */
 import type { JoinRequestStatus } from './joinRequest';
 import type { LeagueRole, LeagueSettings } from './league';
+import type { RoundPhase } from './roundPhase';
+import type { Theme, ThemeSetBy } from './themes';
 
 export interface ApiUser {
   id: string;
@@ -77,3 +79,30 @@ export interface MemberView {
 }
 
 export type { JoinRequestStatus };
+
+/** One round as a member sees it. Nothing here says who submitted what. */
+export interface RoundView {
+  /** 1-based round number. */
+  index: number;
+  phase: RoundPhase;
+  submissionOpensAt: string;
+  submissionClosesAt: string;
+  votingClosesAt: string;
+  /** Changes every time the round changes. Handy for noticing a stale screen. */
+  version: number;
+  /**
+   * The theme, or null. Members only see a theme once its round has opened, so upcoming themes stay
+   * a surprise. Admins see every theme, and a King of the Hill winner sees the one they may set.
+   */
+  theme: Theme | null;
+  themeSetBy?: ThemeSetBy;
+  /** True when the viewer may change this round's theme right now. */
+  canEditTheme: boolean;
+}
+
+export interface RoundsResponse {
+  /** False until an admin launches the league; then `rounds` is empty. */
+  launched: boolean;
+  startsAt?: string;
+  rounds: RoundView[];
+}
