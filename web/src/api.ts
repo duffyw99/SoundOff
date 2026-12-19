@@ -8,6 +8,7 @@ import type {
   MeResponse,
   MemberView,
   PendingRequestView,
+  RoundsResponse,
 } from '@soundoff/shared';
 
 /** A failed call. `status` is 0 when the server could not be reached at all. */
@@ -90,5 +91,10 @@ export const api = {
     ),
   setRole: (id: string, userId: string, role: LeagueRole) =>
     call<{ ok: true }>('PUT', `${league(id)}/members/${enc(userId)}/role`, { role }),
+  rounds: (id: string) => call<RoundsResponse>('GET', `${league(id)}/rounds`),
+  launch: (id: string, startsAt: string) =>
+    call<RoundsResponse>('POST', `${league(id)}/launch`, { startsAt }),
+  setTheme: (id: string, index: number, theme: { title: string; description: string }) =>
+    call<RoundsResponse>('PATCH', `${league(id)}/rounds/${index}/theme`, theme),
   leave: (id: string) => call<{ ok: true }>('POST', `${league(id)}/leave`),
 };

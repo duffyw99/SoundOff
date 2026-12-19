@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { endsSoon, timeAgo, timeLeft } from './format';
+import {
+  endsSoon,
+  formatDateTime,
+  suggestedStart,
+  timeAgo,
+  timeLeft,
+  toLocalInput,
+} from './format';
 
 const now = new Date('2026-12-19T12:00:00Z');
 const at = (ms: number) => new Date(now.getTime() + ms).toISOString();
@@ -32,5 +39,41 @@ describe('endsSoon', () => {
     expect(endsSoon(at(5 * H), now)).toBe(true);
     expect(endsSoon(at(10 * D), now)).toBe(false);
     expect(endsSoon(at(-H), now)).toBe(false);
+  });
+});
+
+describe('toLocalInput', () => {
+  it('writes local time the way a date-and-time field expects, with zero padding', () => {
+    expect(toLocalInput(new Date(2027, 0, 5, 7, 3))).toBe('2027-01-05T07:03');
+    expect(toLocalInput(new Date(2027, 11, 31, 23, 59))).toBe('2027-12-31T23:59');
+  });
+
+  it('round-trips through the Date parser as local time', () => {
+    const date = new Date(2027, 5, 15, 18, 30);
+    expect(new Date(toLocalInput(date)).getTime()).toBe(date.getTime());
+  });
+});
+
+describe('suggestedStart', () => {
+  it('is tomorrow at 6 PM local time', () => {
+    const suggestion = new Date(suggestedStart(new Date(2027, 2, 9, 22, 15)));
+    expect([suggestion.getFullYear(), suggestion.getMonth(), suggestion.getDate()]).toEqual([
+      2027, 2, 10,
+    ]);
+    expect([suggestion.getHours(), suggestion.getMinutes()]).toEqual([18, 0]);
+  });
+
+  it('crosses a month end', () => {
+    expect(suggestedStart(new Date(2027, 0, 31, 9, 0))).toBe('2027-02-01T18:00');
+  });
+});
+
+describe('formatDateTime', () => {
+  it('adds the year only for other years', () => {
+    const current = new Date(2027, 5, 1);
+    const same = formatDateTime(new Date(2027, 6, 4, 18, 0).toISOString(), current);
+    const other = formatDateTime(new Date(2028, 6, 4, 18, 0).toISOString(), current);
+    expect(same).not.toContain('2027');
+    expect(other).toContain('2028');
   });
 });

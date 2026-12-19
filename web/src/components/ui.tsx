@@ -1,11 +1,13 @@
 import { useId } from 'react';
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
 
 type ButtonKind = 'primary' | 'danger' | 'quiet' | 'plain';
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   kind?: ButtonKind;
   busy?: boolean;
+  /** React 19 passes `ref` like any other prop. */
+  ref?: Ref<HTMLButtonElement>;
 }
 
 export function Button({ kind = 'plain', busy, className, disabled, ...rest }: ButtonProps) {

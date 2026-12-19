@@ -1,6 +1,7 @@
 import {
   THEME_PRESETS,
   applyRoundAction,
+  MAX_START_AHEAD_MS,
   generateSchedule,
   needsAutomaticTheme,
   normalizeTheme,
@@ -21,9 +22,6 @@ import { DomainError } from './errors';
 import { paths } from './paths';
 
 const isAdminRole = (role: MemberDoc['role']) => role === 'owner' || role === 'admin';
-
-/** A league cannot be launched with a start date more than this far ahead (likely a typo). */
-const MAX_START_AHEAD_MS = 366 * 24 * 60 * 60 * 1000;
 
 const notLaunched = () => new DomainError('conflict', 'This league has not been launched yet.');
 

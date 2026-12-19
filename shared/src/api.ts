@@ -54,6 +54,8 @@ export interface LeagueView {
   role: LeagueRole;
   createdAt: string;
   settings: LeagueSettings;
+  /** True once an admin has launched the league. Some settings are locked from then on. */
+  launched: boolean;
   /** Only for admins. Null when the invite link has been revoked. */
   inviteToken?: string | null;
 }

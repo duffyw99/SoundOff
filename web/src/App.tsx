@@ -11,6 +11,7 @@ import { AdminOnly, LeagueIndex, LeagueLayout } from './pages/league/LeagueLayou
 import { Invite } from './pages/league/Invite';
 import { Members } from './pages/league/Members';
 import { Requests } from './pages/league/Requests';
+import { Rounds } from './pages/league/Rounds';
 import { Settings } from './pages/league/Settings';
 
 export function App() {
@@ -47,6 +48,14 @@ export function App() {
             }
           />
           <Route path="members" element={<Members />} />
+          <Route
+            path="rounds"
+            element={
+              <AdminOnly>
+                <Rounds />
+              </AdminOnly>
+            }
+          />
           <Route
             path="invite"
             element={

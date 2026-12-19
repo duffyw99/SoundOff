@@ -10,6 +10,9 @@
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
 
+/** A league cannot be launched with a start date further ahead than this (likely a typo). */
+export const MAX_START_AHEAD_MS = 366 * DAY_MS;
+
 /** The three instants that define a round. Every phase is worked out from these and the clock. */
 export interface RoundTimes {
   submissionOpensAt: string;

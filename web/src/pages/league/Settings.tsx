@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { api } from '../../api';
+import { PacingField, ThemeStyleField } from '../../components/leagueChoices';
 import { Button, Field, Notice } from '../../components/ui';
 import { usePageTitle } from '../../title';
 import { useLeague } from './context';
@@ -51,13 +52,18 @@ export function Settings() {
     }
   }
 
-  const number = (key: keyof SettingsForm, label: string, hint?: string) => (
-    <Field label={label} hint={hint} error={errors[key]}>
+  // Once rounds exist, the settings they were built from cannot change.
+  const locked = league.launched;
+  const LOCKED_NOTE = 'Locked because the league has been launched.';
+
+  const number = (key: keyof SettingsForm, label: string, hint?: string, lock = false) => (
+    <Field label={label} hint={lock && locked ? LOCKED_NOTE : hint} error={errors[key]}>
       {(props) => (
         <input
           {...props}
           type="text"
           inputMode="numeric"
+          disabled={lock && locked}
           value={form[key] as string}
           onChange={(e) => set(key, e.target.value as never)}
         />
@@ -83,7 +89,7 @@ export function Settings() {
             />
           )}
         </Field>
-        {number('rounds', 'Rounds')}
+        {number('rounds', 'Rounds', undefined, true)}
         {number('songsPerPlayer', 'Songs per player each round')}
       </section>
 
@@ -133,8 +139,20 @@ export function Settings() {
 
       <section className="group" aria-labelledby="s-time">
         <h2 id="s-time">Timing</h2>
-        {number('submissionDays', 'Days to submit songs')}
-        {number('votingDays', 'Days to vote')}
+        {number('submissionDays', 'Days to submit songs', undefined, true)}
+        {number('votingDays', 'Days to vote', undefined, true)}
+        <PacingField
+          value={form.pacing}
+          onChange={(v) => set('pacing', v)}
+          disabled={locked}
+          lockedNote={locked ? LOCKED_NOTE : undefined}
+        />
+        <ThemeStyleField
+          value={form.themeStyle}
+          onChange={(v) => set('themeStyle', v)}
+          disabled={locked}
+          lockedNote={locked ? LOCKED_NOTE : undefined}
+        />
         {number('maxSongMinutes', 'Longest song (minutes)')}
         <Field
           label="Countries where members live"

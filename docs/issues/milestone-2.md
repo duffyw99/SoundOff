@@ -148,11 +148,11 @@ Ready to turn into GitHub issues with `python3 scripts/create-issues.py docs/iss
 **Refs:** FR-4.1 to FR-4.3, FR-3.1
 
 **Tasks**
-- [ ] "Rounds" tab for admins: launch form (start date and time in local time, with the generated schedule previewed before confirming)
-- [ ] Round list with dates and states; theme editor with the preset library as a starting point
-- [ ] Pacing choice (Steady or Dynamic) and theme style choice on the launch form, each with a one-line explanation
-- [ ] In King of the Hill leagues, the schedule preview shows which rounds the admin must set (1 and 2) and that later ones are set by the previous winners
-- [ ] Clear errors, keyboard and screen-reader support, light and dark themes
+- [x] "Rounds" tab for admins: launch form (start date and time in local time, with the generated schedule previewed before confirming)
+- [x] Round list with dates and states; theme editor with the preset library as a starting point
+- [x] Pacing choice (Steady or Dynamic) and theme style choice on the launch form, each with a one-line explanation
+- [x] In King of the Hill leagues, the schedule preview shows which rounds the admin must set (1 and 2) and that later ones are set by the previous winners
+- [x] Clear errors, keyboard and screen-reader support, light and dark themes
 
 **Acceptance criteria**
 - An admin can launch a league and fill in all themes from a phone
