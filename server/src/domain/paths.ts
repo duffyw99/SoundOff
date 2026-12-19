@@ -22,6 +22,8 @@ export const paths = {
   invite: (token: string) => `inviteTokens/inv-${token}`,
   members: (leagueId: string) => `leagues/${leagueId}/members`,
   member: (leagueId: string, userId: string) => `leagues/${leagueId}/members/${userId}`,
+  /** leagues/{leagueId}/rounds/{index}: created when the league is launched; index is 1, 2, 3, ... */
+  round: (leagueId: string, index: number) => `leagues/${leagueId}/rounds/${index}`,
   joinRequests: (leagueId: string) => `leagues/${leagueId}/joinRequests`,
   joinRequest: (leagueId: string, userId: string) => `leagues/${leagueId}/joinRequests/${userId}`,
 };

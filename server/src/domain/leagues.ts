@@ -48,6 +48,25 @@ function toView(
   return view;
 }
 
+/** Settings that shape the schedule and how themes are chosen cannot change once rounds exist. */
+const LOCKED_AFTER_LAUNCH = [
+  'rounds',
+  'submissionDays',
+  'votingDays',
+  'pacing',
+  'themeStyle',
+] as const;
+
+function assertScheduleSettingsUnchanged(before: LeagueSettings, after: LeagueSettings): void {
+  const changed = LOCKED_AFTER_LAUNCH.filter((key) => before[key] !== after[key]);
+  if (changed.length > 0) {
+    throw new DomainError(
+      'conflict',
+      `These settings cannot change after the league is launched: ${changed.join(', ')}.`,
+    );
+  }
+}
+
 const isAdminRole = (role: MemberDoc['role']) => role === 'owner' || role === 'admin';
 
 /** Creates a league. The creator becomes its owner, and a first invite link is made. */
@@ -103,14 +122,13 @@ export async function updateLeague(
     const league = await tx.get<LeagueDoc>(paths.league(leagueId));
     if (!league) throw new DomainError('not-found', 'League not found.');
 
-    const updated: LeagueDoc = {
-      ...league,
-      name: name ?? league.name,
-      settings:
-        patch.settings === undefined
-          ? league.settings
-          : cleanSettings(patch.settings, league.settings),
-    };
+    const settings =
+      patch.settings === undefined
+        ? league.settings
+        : cleanSettings(patch.settings, league.settings);
+    if (league.launch) assertScheduleSettingsUnchanged(league.settings, settings);
+
+    const updated: LeagueDoc = { ...league, name: name ?? league.name, settings };
     tx.set(paths.league(leagueId), updated);
     return toView(leagueId, updated, member, true);
   });

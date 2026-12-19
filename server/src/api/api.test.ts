@@ -559,3 +559,113 @@ describe('simultaneous requests over HTTP', () => {
     expect((await owner.get(`/api/leagues/${leagueId}/members`)).body).toHaveLength(3);
   });
 });
+
+describe('rounds', () => {
+  const startsAt = (api: ReturnType<typeof makeApi>) => new Date(api.h.nowMs + DAY).toISOString();
+
+  async function world() {
+    const api = makeApi();
+    const base = await ownerWithLeague(api);
+    const sam = await visitor(api, base.inviteToken);
+    await base.owner.post(`/api/leagues/${base.leagueId}/requests/${sam.userId}/approve`);
+    return { api, ...base, sam };
+  }
+
+  it('launches once, and members can then read the rounds', async () => {
+    const { api, owner, sam, leagueId } = await world();
+    const before = await sam.browser.get(`/api/leagues/${leagueId}/rounds`);
+    expect(before.body).toEqual({ launched: false, rounds: [] });
+
+    const launched = await owner.post(`/api/leagues/${leagueId}/launch`, {
+      startsAt: startsAt(api),
+    });
+    expect(launched.status).toBe(201);
+    expect(launched.body.rounds).toHaveLength(10);
+    const again = await owner.post(`/api/leagues/${leagueId}/launch`, { startsAt: startsAt(api) });
+    expect(again.status).toBe(409);
+
+    const seen = await sam.browser.get(`/api/leagues/${leagueId}/rounds`);
+    expect(seen.status).toBe(200);
+    expect(seen.body.rounds[0]).toMatchObject({ index: 1, phase: 'scheduled', theme: null });
+  });
+
+  it('keeps members and strangers out of the admin actions', async () => {
+    const { api, owner, sam, leagueId, inviteToken } = await world();
+    await owner.post(`/api/leagues/${leagueId}/launch`, { startsAt: startsAt(api) });
+    const stranger = await visitor(api, inviteToken, 'Zed');
+
+    const launch = (b: typeof sam.browser) =>
+      b.post(`/api/leagues/${leagueId}/launch`, { startsAt: startsAt(api) });
+    expect((await launch(sam.browser)).status).toBe(403);
+    expect((await launch(stranger.browser)).status).toBe(404);
+    expect((await stranger.browser.get(`/api/leagues/${leagueId}/rounds`)).status).toBe(404);
+    expect(
+      (await sam.browser.patch(`/api/leagues/${leagueId}/rounds/2/theme`, { title: 'X' })).status,
+    ).toBe(403);
+    expect(
+      (await sam.browser.post(`/api/leagues/${leagueId}/rounds/1/advance`, { from: 'submission' }))
+        .status,
+    ).toBe(403);
+    expect((await sam.browser.post(`/api/leagues/${leagueId}/rounds/1/extend`, {})).status).toBe(
+      403,
+    );
+  });
+
+  it('refuses requests with no sign-in or from another site', async () => {
+    const { api, owner, leagueId } = await world();
+    expect((await api.browser().get(`/api/leagues/${leagueId}/rounds`)).status).toBe(401);
+    const cross = await owner.post(
+      `/api/leagues/${leagueId}/launch`,
+      { startsAt: startsAt(api) },
+      { origin: 'https://evil.example' },
+    );
+    expect(cross.status).toBe(403);
+  });
+
+  it('sets a theme and hides it from members until the round opens', async () => {
+    const { api, owner, sam, leagueId } = await world();
+    await owner.post(`/api/leagues/${leagueId}/launch`, { startsAt: startsAt(api) });
+    const set = await owner.patch(`/api/leagues/${leagueId}/rounds/1/theme`, {
+      title: 'Opening night',
+    });
+    expect(set.status).toBe(200);
+    expect(set.body.rounds[0].theme.title).toBe('Opening night');
+
+    const member = await sam.browser.get(`/api/leagues/${leagueId}/rounds`);
+    expect(JSON.stringify(member.body)).not.toContain('Opening night');
+
+    api.h.advance(DAY + 1000);
+    const opened = await sam.browser.get(`/api/leagues/${leagueId}/rounds`);
+    expect(opened.body.rounds[0].theme.title).toBe('Opening night');
+    const late = await owner.patch(`/api/leagues/${leagueId}/rounds/1/theme`, { title: 'Late' });
+    expect(late.status).toBe(409);
+  });
+
+  it('advances and extends', async () => {
+    const { api, owner, leagueId } = await world();
+    await owner.post(`/api/leagues/${leagueId}/launch`, { startsAt: startsAt(api) });
+    api.h.advance(DAY + 1000);
+    const extended = await owner.post(`/api/leagues/${leagueId}/rounds/1/extend`, {
+      phase: 'submission',
+      to: new Date(api.h.nowMs + 5 * DAY).toISOString(),
+    });
+    expect(extended.status).toBe(200);
+    expect(extended.body.rounds[0].phase).toBe('submission');
+    const advanced = await owner.post(`/api/leagues/${leagueId}/rounds/1/advance`, {
+      from: 'submission',
+    });
+    expect(advanced.body.rounds[0].phase).toBe('voting');
+    const repeat = await owner.post(`/api/leagues/${leagueId}/rounds/1/advance`, {
+      from: 'submission',
+    });
+    expect(repeat.status).toBe(200);
+    expect(repeat.body.rounds[0].version).toBe(advanced.body.rounds[0].version);
+  });
+
+  it('locks schedule settings after launch', async () => {
+    const { api, owner, leagueId } = await world();
+    await owner.post(`/api/leagues/${leagueId}/launch`, { startsAt: startsAt(api) });
+    const res = await owner.patch(`/api/leagues/${leagueId}`, { settings: { rounds: 3 } });
+    expect(res.status).toBe(409);
+  });
+});

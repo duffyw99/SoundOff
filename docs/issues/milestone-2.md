@@ -67,11 +67,11 @@ Ready to turn into GitHub issues with `python3 scripts/create-issues.py docs/iss
 **Refs:** FR-3.1 to FR-3.4, FR-4.1, FR-4.3, FR-2.1
 
 **Tasks**
-- [ ] Paths and documents for rounds under a league, through the `Db` interface, with contract-suite tests on both databases
-- [ ] `POST /api/leagues/:id/launch` (admin, once): start instant, generates all rounds
-- [ ] `GET` rounds (members; nothing a member should not see), `PATCH` a round's theme (admin, only before it opens)
-- [ ] `POST` extend and advance (admin); both go through the state machine in one transaction
-- [ ] Settings that affect the schedule (rounds, days) and the theme style are locked after launch (FR-2.2)
+- [x] Paths and documents for rounds under a league, through the `Db` interface, with contract-suite tests on both databases
+- [x] `POST /api/leagues/:id/launch` (admin, once): start instant, generates all rounds
+- [x] `GET` rounds (members; nothing a member should not see), `PATCH` a round's theme (admin, only before it opens)
+- [x] `POST` extend and advance (admin); both go through the state machine in one transaction
+- [x] Settings that affect the schedule (rounds, days, pacing) and the theme style are locked after launch (FR-2.8)
 - [x] New league setting `themeStyle`: `admin` (default) or `kingOfTheHill`, validated in `shared/` with the other settings
 
 **Acceptance criteria**
@@ -214,8 +214,8 @@ Ready to turn into GitHub issues with `python3 scripts/create-issues.py docs/iss
 - [x] Pure function in `shared/`: who may set the theme of round K, and when. Admins: any round that has not opened. Winner of round K-2: only for K of 3 or more, only after round K-2 is revealed, only until round K opens. Nobody else.
 - [x] Pure function for the automatic fallback: pick an unused preset theme, the same way every time for the same league and round
 - [x] Tests: the offset (round 3 is set by round 1's winner), rounds 1 and 2 are admin-only, a non-winner is refused, the winner is refused after the round opens, admin override, void round, winner who left the league, league with 1 or 2 rounds
-- [ ] `PATCH` round theme accepts the winner as well as admins in King of the Hill leagues, and records who set it (`themeSetBy`); a winner is told "not found" for rounds they may not edit
-- [ ] The scheduled tick and the state machine apply the fallback when a round opens with no theme, and record that it was automatic
+- [x] `PATCH` round theme accepts the winner as well as admins in King of the Hill leagues, and records who set it (`themeSetBy`); a winner is told "not found" for rounds they may not edit
+- [x] The scheduled tick and the state machine apply the fallback when a round opens with no theme, and record that it was automatic
 - [ ] Web: the winner sees "You won last round: choose the theme for round K" on home and on the round page, with the theme editor and presets; admins see the same round marked "waiting for the winner" with a link to override
 - [ ] Until scoring exists (Milestone 4), the winner is set by a test-only helper, never by an endpoint a user can call
 

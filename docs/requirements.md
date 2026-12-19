@@ -93,6 +93,7 @@ Requirements are labeled for traceability: **FR** (functional), **NFR** (non-fun
 | FR-2.3 | Scoring settings lock when the first round opens. Theme, title, description, and deadlines remain editable by admins. | M |
 | FR-2.4 | A league has a minimum of 3 active players for a round to be scoreable. A round with fewer than 2 submitted songs is voided and the admin is notified. | M |
 | FR-2.5 | A league home screen shows the current round, its phase and deadline, the leaderboard, and past rounds. | M |
+| FR-2.8 | After a league is launched, the settings that shape the schedule and the theme process (number of rounds, phase lengths, pacing, theme style) cannot be changed. Other settings and the league name can. | M |
 
 ### 4.3 Rounds and Phases
 
@@ -120,6 +121,7 @@ Each round moves through a state machine: **Scheduled → Submission → Voting 
 | FR-4.3 | Themes can be set in advance for all rounds, or edited any time before their round opens. | M |
 | FR-4.4 | **King of the Hill theme style.** A league chooses its theme style before launch: `admin` (admins set every theme, the default) or `kingOfTheHill`. In King of the Hill, admins set the themes of rounds 1 and 2. The winner of round N (FR-8.6) sets the theme of round N+2, and may do so from the moment round N is revealed (which is when round N+1 opens) until round N+2 opens. So the winner of round 1 sets round 3's theme during round 2, the winner of round 2 sets round 4's theme during round 3, and so on. Admins can edit any not-yet-open round's theme at any time, including one the winner has set (the "override"). Only the winner, never another member, can set it. The theme style locks at launch. | M |
 | FR-4.6 | If a round opens with no theme because its winner did not set one (or the winner left the league, or the earlier round was void so it has no winner), the scheduled tick picks an unused preset theme (FR-4.2), marks the round's theme as automatic, and admins see a notice. The round never waits for a theme, so the schedule is not delayed. A round-N winner is a single person: ties are broken with the FR-8.6 tiebreakers, and a tie that remains is settled by the earliest submission time. | M |
+| FR-4.7 | Members see a round's theme only once its round has opened, so upcoming themes stay a surprise. Admins see every theme, and a King of the Hill winner sees the theme they are allowed to set. A round that has opened has its theme fixed: nobody can change it. A theme that is missing when its round is first read after opening is filled in with an automatic preset (FR-4.6). | M |
 | FR-4.5 | The app does not automatically enforce theme compliance. Players self-police through votes. | M |
 
 ### 4.5 Submissions
@@ -272,7 +274,8 @@ Signed in:
 
 Planned (later milestones):
 
-- `GET/POST/PATCH /leagues/:id/rounds`, `POST /rounds/:id/advance`, `POST /rounds/:id/extend`
+- `POST /leagues/:id/launch` (admins, once: lays out every round from a start instant), `GET /leagues/:id/rounds`
+- `PATCH /leagues/:id/rounds/:index/theme`, `POST /leagues/:id/rounds/:index/advance`, `POST /leagues/:id/rounds/:index/extend`
 - `POST /rounds/:id/submissions`, `PUT/DELETE /submissions/:id`
 - `GET /rounds/:id/playlist` (phase-gated)
 - `PUT /rounds/:id/ballot` (draft), `POST /rounds/:id/ballot/submit`
