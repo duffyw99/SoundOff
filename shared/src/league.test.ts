@@ -95,6 +95,11 @@ describe('resolveLeagueSettings', () => {
     expect(resolveLeagueSettings({ commentVisibility: 'public' }).ok).toBe(false);
     expect(resolveLeagueSettings({ duplicateArtist: 'maybe' }).ok).toBe(false);
     expect(resolveLeagueSettings({ pacing: 'speedy' }).ok).toBe(false);
+    expect(resolveLeagueSettings({ pacing: 'dynamic' })).toMatchObject({
+      ok: true,
+      value: { pacing: 'dynamic' },
+    });
+    expect(resolveLeagueSettings({ pacing: '' }).ok).toBe(false);
     expect(
       resolveLeagueSettings({ commentVisibility: 'hidden', duplicateArtist: 'block' }).ok,
     ).toBe(true);
@@ -126,5 +131,31 @@ describe('resolveLeagueSettings', () => {
     const result = resolveLeagueSettings({ rounds: 0, votingDays: 99, bogus: 1 });
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.errors).toHaveLength(3);
+  });
+});
+
+describe('themeStyle setting', () => {
+  it('defaults to admin and accepts kingOfTheHill', () => {
+    expect(DEFAULT_LEAGUE_SETTINGS.themeStyle).toBe('admin');
+    expect(resolveLeagueSettings({ themeStyle: 'kingOfTheHill' })).toMatchObject({
+      ok: true,
+      value: { themeStyle: 'kingOfTheHill' },
+    });
+  });
+
+  it('refuses any other value', () => {
+    for (const bad of ['winner', '', 1, null]) {
+      expect(resolveLeagueSettings({ themeStyle: bad }).ok).toBe(false);
+    }
+  });
+
+  it('treats a league saved before the setting existed as admin style', () => {
+    const old: Record<string, unknown> = { ...DEFAULT_LEAGUE_SETTINGS };
+    delete old.themeStyle;
+    const result = resolveLeagueSettings(
+      { rounds: 12 },
+      old as unknown as typeof DEFAULT_LEAGUE_SETTINGS,
+    );
+    expect(result).toMatchObject({ ok: true, value: { rounds: 12, themeStyle: 'admin' } });
   });
 });

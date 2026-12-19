@@ -38,7 +38,7 @@ SoundOff! is a private, small-scale social music game. Friends join a league, re
 - Fixed randomized tracklist and in-app IFrame player
 - Ballots with upvotes, optional downvotes, comments, drafts, and auto-submit
 - Round results, reveal, and cumulative league leaderboard
-- Steady pacing, with manual admin extension and manual phase advance
+- Steady or Dynamic pacing (an admin's early advance either leaves later phases alone or moves them earlier), with manual admin extension and manual phase advance
 - Duplicate-video blocking, plus soft warnings for similar titles and for artists
 - In-app status plus a "copy reminder text" button for sharing to a group chat
 
@@ -101,9 +101,12 @@ Each round moves through a state machine: **Scheduled → Submission → Voting 
 | ID | Requirement | Pri |
 |---|---|---|
 | FR-3.1 | Each phase length is configurable from 1 to 14 days. A popular default is 3 days for submission and 4 days for voting. | M |
-| FR-3.2 | Steady pacing: phases advance only at their scheduled deadline. | M |
+| FR-3.2 | **Pacing.** A league chooses Steady or Dynamic pacing before launch. Steady: phases end at their scheduled deadline unless an admin ends one early, and ending one early moves nothing else, so every later phase keeps its scheduled time (an early reveal means waiting for the next round's scheduled start). Dynamic: when an admin ends a phase early, everything after it moves earlier by the time saved, so later phases keep their full length and the next round opens as soon as the previous one is revealed. In both styles admins can also extend a deadline (FR-3.9). Automatic early closing when everyone has finished is separate (FR-3.6, FR-3.7). | M |
 | FR-3.3 | Admins can extend a deadline or advance a phase manually at any time. | M |
 | FR-3.4 | Phase transitions are idempotent and safe if triggered more than once, by both the scheduler and by manual action. | M |
+| FR-3.8 | A round has three instants (submission opens, submission closes, voting closes) and a phase worked out from them and the clock: scheduled, submission, voting, revealed. The phase is never stored, so automatic transitions are repeatable by construction. A round that has not opened only opens by the clock. | M |
+| FR-3.9 | **Advance** ends the running submission or voting phase now; what happens to later phases depends on the league's pacing (FR-3.2). **Extend** moves the running phase's deadline to a later instant (at most 14 days at a time) and moves everything after it (the rest of this round and every later round) by the same amount, so phase lengths are kept and rounds never overlap. Both are repeatable: a second identical click changes nothing. Each change bumps the round's version so two admins acting at once change a round once. | M |
+| FR-3.10 | Launching a league (an admin, once) lays out every round back to back from a start instant that is not in the past. A day is exactly 24 hours; times are shown in each person's local time zone. | M |
 | FR-3.5 | Players who miss the submission deadline cannot vote in that round, but can listen to the playlist. | M |
 | FR-3.6 | Accelerated pacing: voting opens early when the last active player submits, and the reveal happens early when the last vote is cast. Next round start time is unchanged. | L |
 | FR-3.7 | Speedy pacing: both transitions are immediate, and the next round opens immediately after the reveal. | L |
