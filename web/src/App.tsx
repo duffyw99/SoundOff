@@ -7,7 +7,9 @@ import { NewLeague } from './pages/NewLeague';
 import { NotFound } from './pages/NotFound';
 import { Recover } from './pages/Recover';
 import { Setup } from './pages/Setup';
-import { AdminOnly, LeagueIndex, LeagueLayout } from './pages/league/LeagueLayout';
+import { AdminOnly, LeagueLayout } from './pages/league/LeagueLayout';
+import { Overview } from './pages/league/Overview';
+import { RoundPage } from './pages/league/Round';
 import { Invite } from './pages/league/Invite';
 import { Members } from './pages/league/Members';
 import { Requests } from './pages/league/Requests';
@@ -38,7 +40,8 @@ export function App() {
             </RequireSignIn>
           }
         >
-          <Route index element={<LeagueIndex />} />
+          <Route index element={<Overview />} />
+          <Route path="rounds/:index" element={<RoundPage />} />
           <Route
             path="requests"
             element={

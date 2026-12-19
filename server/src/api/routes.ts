@@ -19,6 +19,7 @@ import {
   editSong,
   listMySubmissions,
   listRoundSongs,
+  previewSong,
   submitSong,
   swapSong,
 } from '../domain/submissions';
@@ -334,6 +335,19 @@ export const apiRoutes: FastifyPluginAsync<ApiOptions> = async (app: FastifyInst
           user(request).id,
           request.params.leagueId ?? '',
           request.params.index ?? '',
+        ),
+    );
+
+    secured.post<{ Params: Params }>(
+      '/leagues/:leagueId/rounds/:index/submissions/preview',
+      submitLimit,
+      async (request) =>
+        previewSong(
+          ctx,
+          user(request).id,
+          request.params.leagueId ?? '',
+          request.params.index ?? '',
+          bodyOf(request),
         ),
     );
 

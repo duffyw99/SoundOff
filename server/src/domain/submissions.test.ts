@@ -3,7 +3,7 @@ import { createFakeProvider } from '../music/fake';
 import { MusicUnavailableError, type MusicProvider } from '../music/provider';
 import type { EntryDoc } from './docs';
 import { paths } from './paths';
-import { editSong, listMySubmissions, submitSong, swapSong } from './submissions';
+import { editSong, listMySubmissions, previewSong, submitSong, swapSong } from './submissions';
 import { CATALOGUE, START_MS, clockTo, launchedLeague, link, vid } from './submissionsKit';
 import type { SubmissionWorld } from './submissionsKit';
 
@@ -528,5 +528,111 @@ describe('stored data', () => {
   it('uses a fresh set of made-up songs for these tests', () => {
     expect(CATALOGUE.every((v) => v.id.length === 11)).toBe(true);
     expect(vid('12345678901', 'x').id).toHaveLength(11);
+  });
+});
+
+describe('previewing a link', () => {
+  const preview = (w: SubmissionWorld, userId: string, body: Record<string, unknown>) =>
+    previewSong(w.h.ctx, userId, w.league.id, '1', body);
+
+  it('shows the song, the suggested artist and any warnings, and saves nothing', async () => {
+    const w = await launchedLeague({ songsPerPlayer: 2 });
+    await submit(w, w.sam.userId, { link: link('aaaaaaaaaa1') });
+    const r = await preview(w, w.pat.userId, { link: link('eeeeeeeeee5') });
+    expect(r.track).toEqual({
+      trackId: 'eeeeeeeeee5',
+      url: 'https://www.youtube.com/watch?v=eeeeeeeeee5',
+      title: 'Echo Song',
+      artist: 'The Alpha Band',
+      channelTitle: 'The Alpha Band',
+      durationSeconds: 180,
+      thumbnailUrl: 'https://i.ytimg.com/vi/eeeeeeeeee5/mqdefault.jpg',
+    });
+    expect(r.warnings.map((x) => x.code)).toEqual(['same-artist']);
+    // Nothing was kept: Pat has no song, and the video is still free for anyone.
+    expect((await mine(w, w.pat.userId)).submissions).toEqual([]);
+    await submit(w, w.owner.id, { link: link('eeeeeeeeee5') });
+  });
+
+  it('refuses what submitting would refuse, with the same messages', async () => {
+    const w = await launchedLeague({ duplicateArtist: 'block' });
+    await submit(w, w.sam.userId, { link: link('aaaaaaaaaa1') });
+    await expect(preview(w, w.pat.userId, { link: link('aaaaaaaaaa1') })).rejects.toMatchObject({
+      code: 'conflict',
+      message: expect.stringMatching(/Someone has already/) as string,
+    });
+    await expect(preview(w, w.pat.userId, { link: link('eeeeeeeeee5') })).rejects.toMatchObject({
+      code: 'conflict',
+    });
+    await expect(preview(w, w.pat.userId, { link: link('iiiiiiiiii9') })).rejects.toMatchObject({
+      code: 'invalid',
+    });
+    await expect(preview(w, w.pat.userId, { link: 5 })).rejects.toMatchObject({ code: 'invalid' });
+  });
+
+  it('needs room for another song, unless it is replacing one', async () => {
+    const w = await launchedLeague();
+    const { submission } = await submit(w, w.sam.userId, { link: link('aaaaaaaaaa1') });
+    await expect(preview(w, w.sam.userId, { link: link('bbbbbbbbbb2') })).rejects.toMatchObject({
+      code: 'conflict',
+      message: expect.stringMatching(/Swap it/) as string,
+    });
+    const r = await preview(w, w.sam.userId, {
+      link: link('bbbbbbbbbb2'),
+      replacing: submission.id,
+    });
+    expect(r.track.trackId).toBe('bbbbbbbbbb2');
+  });
+
+  it('does not count the song being replaced as a clash', async () => {
+    const w = await launchedLeague({ duplicateArtist: 'block' });
+    const { submission } = await submit(w, w.sam.userId, { link: link('aaaaaaaaaa1') });
+    const same = await preview(w, w.sam.userId, {
+      link: link('aaaaaaaaaa1'),
+      replacing: submission.id,
+    });
+    expect(same.warnings).toEqual([]);
+    const sameArtist = await preview(w, w.sam.userId, {
+      link: link('eeeeeeeeee5'),
+      replacing: submission.id,
+    });
+    expect(sameArtist.warnings).toEqual([]);
+  });
+
+  it('only previews a replacement of the caller’s own song', async () => {
+    const w = await launchedLeague();
+    const { submission } = await submit(w, w.sam.userId, { link: link('aaaaaaaaaa1') });
+    for (const replacing of [submission.id, 'bad', 's_' + 'q'.repeat(16)]) {
+      await expect(
+        preview(w, w.pat.userId, { link: link('bbbbbbbbbb2'), replacing }),
+      ).rejects.toMatchObject({
+        code: 'not-found',
+      });
+    }
+  });
+
+  it('checks who and when before anything else', async () => {
+    const w = await launchedLeague();
+    await expect(preview(w, 'u_' + 'x'.repeat(20), {})).rejects.toMatchObject({
+      code: 'not-found',
+    });
+    clockTo(w, 3.5);
+    await expect(preview(w, w.sam.userId, { link: link('aaaaaaaaaa1') })).rejects.toMatchObject({
+      code: 'conflict',
+      message: expect.stringMatching(/closed/) as string,
+    });
+  });
+
+  it('reports an unavailable song service', async () => {
+    const w = await launchedLeague();
+    w.h.ctx.music = {
+      kind: 'youtube',
+      lookup: async () => {
+        throw new MusicUnavailableError();
+      },
+    };
+    await expect(preview(w, w.sam.userId, { link: link('aaaaaaaaaa1') })).rejects.toMatchObject({
+      code: 'unavailable',
+    });
   });
 });

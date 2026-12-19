@@ -45,6 +45,24 @@ describe('submissions API', () => {
     expect(edited.body.submission.comment).toBe('bye');
   });
 
+  it('previews a link without saving it', async () => {
+    const w = await openRound();
+    const res = await w.sam.browser.post(`${w.url}/preview`, { link: watch(GOOD) });
+    expect(res.status).toBe(200);
+    expect(res.body.track).toMatchObject({
+      trackId: GOOD,
+      title: 'Fake Song One',
+      artist: 'Fake Artist',
+    });
+    expect((await w.sam.browser.get(`${w.url}/mine`)).body.submissions).toEqual([]);
+    expect((await w.pat.browser.post(w.url, { link: watch(GOOD) })).status).toBe(201);
+    const taken = await w.sam.browser.post(`${w.url}/preview`, { link: watch(GOOD) });
+    expect(taken.status).toBe(409);
+    expect((await w.api.browser().post(`${w.url}/preview`, { link: watch(GOOD) })).status).toBe(
+      401,
+    );
+  });
+
   it('refuses a duplicate video (409), a bad link (400), and an over-limit song (409)', async () => {
     const w = await openRound();
     await w.sam.browser.post(w.url, { link: watch(GOOD) });

@@ -68,3 +68,29 @@ export function suggestedStart(now: Date = new Date()): string {
   start.setHours(18, 0, 0, 0);
   return toLocalInput(start);
 }
+
+/** How long until `iso`, to the precision that matters: "2 days 3 hours", "5 hours 10 minutes", "12 minutes". */
+export function timeUntil(iso: string, now: Date = new Date()): string {
+  const diff = Date.parse(iso) - now.getTime();
+  if (diff < MINUTE) return 'less than a minute';
+  const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`;
+  const days = Math.floor(diff / DAY);
+  const hours = Math.floor((diff % DAY) / HOUR);
+  const minutes = Math.floor((diff % HOUR) / MINUTE);
+  if (days > 0)
+    return hours > 0 ? `${plural(days, 'day')} ${plural(hours, 'hour')}` : plural(days, 'day');
+  if (hours > 0) {
+    return minutes > 0
+      ? `${plural(hours, 'hour')} ${plural(minutes, 'minute')}`
+      : plural(hours, 'hour');
+  }
+  return plural(minutes, 'minute');
+}
+
+/** "3:30" for a song length, "1:02:03" for the rare long one. */
+export function formatDuration(seconds: number): string {
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = seconds % 60;
+  return h > 0 ? `${h}:${two(m)}:${two(s)}` : `${m}:${two(s)}`;
+}

@@ -165,10 +165,10 @@ Ready to turn into GitHub issues with `python3 scripts/create-issues.py docs/iss
 **Refs:** FR-5.1 to FR-5.9
 
 **Tasks**
-- [ ] Home shows the current round and what the player needs to do next
-- [ ] Round page: theme, deadline countdown, the player's own submission(s)
-- [ ] Paste-a-link form with the preview (title, channel, thumbnail), editable artist, optional comment, warnings, and swap or edit until the deadline
-- [ ] Members who have not submitted are never told who has (counts only, if at all)
+- [x] Home shows the current round and what the player needs to do next
+- [x] Round page: theme, deadline countdown, the player's own submission(s)
+- [x] Paste-a-link form with the preview (title, channel, thumbnail), editable artist, optional comment, warnings, and swap or edit until the deadline
+- [x] Members who have not submitted are never told who has (counts only, if at all)
 
 **Acceptance criteria**
 - A player can submit, change their mind and edit from a phone, and never sees anyone else's pick

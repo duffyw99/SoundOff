@@ -238,6 +238,27 @@ describe.each(['anonymous', 'hidden'] as const)(
       }
     });
 
+    it('previews reveal nothing about other people’s songs beyond “taken”', async () => {
+      const w = await playRound();
+      const taken = await w.member.browser.post(`${w.url}/submissions/preview`, {
+        link: watch(SAM_SONG.id),
+      });
+      expect(taken.status).toBe(409);
+      const fresh = await w.member.browser.post(`${w.url}/submissions/preview`, {
+        link: watch(FAKE_VIDEOS.unlisted.id),
+      });
+      expect(fresh.status).toBe(200);
+      for (const text of [JSON.stringify(taken.body), JSON.stringify(fresh.body)]) {
+        for (const secret of [...PEOPLE_NAMES, ...OTHER_PEOPLE_IDS(w), SAM_NOTE, PAT_NOTE]) {
+          expect(text).not.toContain(secret);
+        }
+      }
+      // A preview is not a submission.
+      expect((await w.member.browser.get(`${w.url}/submissions/mine`)).body.submissions).toEqual(
+        [],
+      );
+    });
+
     it('does not reveal through a refusal who holds a song, beyond that it is taken', async () => {
       const w = await playRound();
       const dup = await w.member.browser.post(`${w.url}/submissions`, { link: watch(SAM_SONG.id) });

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, NavLink, Navigate, Outlet, useParams } from 'react-router-dom';
 import { api, ApiError } from '../../api';
-import { Loading, Notice, Tag } from '../../components/ui';
+import { Loading, Tag } from '../../components/ui';
 import { useAsync } from '../../hooks';
 import { usePageTitle } from '../../title';
 import { useLeague } from './context';
@@ -101,34 +101,6 @@ export function LeagueLayout() {
       {tabsTarget ? createPortal(tabs, tabsTarget) : tabs}
       <Outlet context={context} />
     </>
-  );
-}
-
-export function LeagueIndex() {
-  const { league, waiting } = useLeague();
-  const admin = isAdmin(league.role);
-  return (
-    <div className="stack">
-      <h1>{league.name}</h1>
-      <p>
-        <Tag>{league.role}</Tag>
-      </p>
-      {admin && waiting > 0 && (
-        <Notice>
-          {waiting} {waiting === 1 ? 'person is' : 'people are'} waiting to join.{' '}
-          <Link to={`/leagues/${league.id}/requests`}>Review requests</Link>
-        </Notice>
-      )}
-      {admin ? (
-        <p>
-          <Link to={`/leagues/${league.id}/rounds`}>
-            {league.launched ? 'See the rounds and their themes' : 'Launch the league'}
-          </Link>
-        </p>
-      ) : (
-        <p>Rounds and playlists arrive in the next milestone.</p>
-      )}
-    </div>
   );
 }
 
