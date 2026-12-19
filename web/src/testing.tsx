@@ -126,3 +126,50 @@ export const roundsFixture = (
   startsAt: '2099-03-01T18:00:00.000Z',
   rounds: Array.from({ length: count }, (_, i) => roundFixture(i + 1, over(i + 1))),
 });
+
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
+
+/** A round whose three instants put it in `phase` right now, by the real clock. */
+export function liveRound(
+  index: number,
+  phase: 'scheduled' | 'submission' | 'voting' | 'revealed',
+  over: Record<string, unknown> = {},
+) {
+  const now = Date.now();
+  const offsets = {
+    scheduled: [2 * DAY_MS, 5 * DAY_MS, 9 * DAY_MS],
+    submission: [-DAY_MS, 2 * DAY_MS, 6 * DAY_MS],
+    voting: [-4 * DAY_MS, -HOUR_MS, 3 * DAY_MS],
+    revealed: [-10 * DAY_MS, -7 * DAY_MS, -3 * DAY_MS],
+  }[phase];
+  return {
+    index,
+    phase,
+    submissionOpensAt: new Date(now + offsets[0]!).toISOString(),
+    submissionClosesAt: new Date(now + offsets[1]!).toISOString(),
+    votingClosesAt: new Date(now + offsets[2]!).toISOString(),
+    version: 1,
+    theme:
+      phase === 'scheduled'
+        ? null
+        : { title: `Theme ${index}`, description: `About theme ${index}.` },
+    canEditTheme: false,
+    ...over,
+  };
+}
+
+export const songFixture = (n = 1, over: Record<string, unknown> = {}) => ({
+  id: `s_${String(n).padStart(16, 'a')}`,
+  trackId: `track${n}`,
+  url: `https://www.youtube.com/watch?v=track${n}`,
+  title: `Song ${n}`,
+  artist: `Artist ${n}`,
+  channelTitle: `Channel ${n}`,
+  durationSeconds: 215,
+  thumbnailUrl: `https://i.ytimg.com/vi/track${n}/mqdefault.jpg`,
+  comment: null as string | null,
+  createdAt: '2026-12-11T13:00:00.000Z',
+  updatedAt: '2026-12-11T13:00:00.000Z',
+  ...over,
+});

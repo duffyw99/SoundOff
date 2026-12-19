@@ -62,6 +62,21 @@ export interface SubmitResponse {
   warnings: SubmissionWarning[];
 }
 
+/** What a pasted link turns out to be, shown before the player commits to it. */
+export interface PreviewResponse {
+  track: {
+    trackId: string;
+    url: string;
+    title: string;
+    /** The suggested artist, cleaned from the channel name. */
+    artist: string;
+    channelTitle: string;
+    durationSeconds: number | null;
+    thumbnailUrl: string;
+  };
+  warnings: SubmissionWarning[];
+}
+
 export interface MySubmissionsResponse {
   /** How many songs this player may submit in the round. */
   limit: number;

@@ -10,14 +10,7 @@ import {
   generateSchedule,
   normalizeTheme,
 } from '@soundoff/shared';
-import type {
-  LeagueView,
-  Pacing,
-  RoundPhase,
-  RoundView,
-  RoundsResponse,
-  ThemeStyle,
-} from '@soundoff/shared';
+import type { LeagueView, Pacing, RoundView, RoundsResponse, ThemeStyle } from '@soundoff/shared';
 import { api } from '../../api';
 import { PacingField, ThemeStyleField } from '../../components/leagueChoices';
 import { Button, Field, Loading, Notice, Tag } from '../../components/ui';
@@ -25,13 +18,7 @@ import { formatDateTime, suggestedStart } from '../../format';
 import { useAsync } from '../../hooks';
 import { usePageTitle } from '../../title';
 import { useLeague } from './context';
-
-const PHASE_LABEL: Record<RoundPhase, string> = {
-  scheduled: 'Not open yet',
-  submission: 'Taking songs',
-  voting: 'Voting',
-  revealed: 'Revealed',
-};
+import { PHASE_LABEL } from './roundState';
 
 /** The rounds an admin always sets themselves, in a King of the Hill league (FR-4.4). */
 const ADMIN_ROUNDS_IN_KING_OF_THE_HILL = 2;

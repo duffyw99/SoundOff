@@ -7,6 +7,7 @@ import {
   normalizeForMatch,
   phaseAt,
   type MySubmissionsResponse,
+  type PreviewResponse,
   type RoundSongsResponse,
   type SubmissionView,
   type SubmissionWarning,
@@ -306,6 +307,51 @@ export async function submitSong(
     book.flush(tx);
     return { submission: toView(song), warnings };
   });
+}
+
+/**
+ * Checks a pasted link the way submitting would, and saves nothing, so the player can see the song
+ * and any warnings before they commit. `replacing` is the ID of one of the caller's own songs that
+ * the new one would replace; without it the caller must have room for another song.
+ */
+export async function previewSong(
+  ctx: Ctx,
+  userId: string,
+  leagueId: string,
+  indexParam: string,
+  body: Record<string, unknown>,
+): Promise<PreviewResponse> {
+  const { league, index } = await loadOpenRound(ctx, ctx.db, userId, leagueId, indexParam);
+  const entry = await ctx.db.get<EntryDoc>(paths.entry(leagueId, index, userId));
+
+  let old: SubmissionDoc | undefined;
+  if (body.replacing === undefined || body.replacing === null) {
+    assertRoom(league, entry);
+  } else {
+    const id = toSubmissionId(typeof body.replacing === 'string' ? body.replacing : '');
+    old = entry?.submissions.find((s) => s.id === id);
+    if (!old) throw songNotFound();
+  }
+
+  const track = await lookUp(ctx, league, body.link);
+  const song = newSong(ctx, userId, track, null, null, old);
+  const book = new ClaimBook(leagueId, index);
+  await book.load(ctx.db, claimKeys(song), ...(old ? [claimKeys(old)] : []));
+  if (old) book.release(old);
+  // The same checks as saving, on a picture that is never written back.
+  const warnings = checkAndClaim(book, league, song, track.warnings);
+  return {
+    track: {
+      trackId: track.trackId,
+      url: track.url,
+      title: track.title,
+      artist: track.artist,
+      channelTitle: track.channelTitle,
+      durationSeconds: track.durationSeconds,
+      thumbnailUrl: track.thumbnailUrl,
+    },
+    warnings,
+  };
 }
 
 function assertRoom(league: LeagueDoc, entry: EntryDoc | undefined): void {

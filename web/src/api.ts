@@ -7,8 +7,11 @@ import type {
   LeagueView,
   MeResponse,
   MemberView,
+  MySubmissionsResponse,
   PendingRequestView,
+  PreviewResponse,
   RoundsResponse,
+  SubmitResponse,
 } from '@soundoff/shared';
 
 /** A failed call. `status` is 0 when the server could not be reached at all. */
@@ -54,6 +57,13 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 const enc = encodeURIComponent;
 const league = (id: string) => `/leagues/${enc(id)}`;
 
+/** What the player chose to send for a song. */
+export interface SongInput {
+  link: string;
+  artist?: string;
+  comment?: string | null;
+}
+
 export const api = {
   me: () => call<MeResponse>('GET', '/me'),
   signOut: () => call<{ ok: true }>('POST', '/me/signout'),
@@ -96,5 +106,27 @@ export const api = {
     call<RoundsResponse>('POST', `${league(id)}/launch`, { startsAt }),
   setTheme: (id: string, index: number, theme: { title: string; description: string }) =>
     call<RoundsResponse>('PATCH', `${league(id)}/rounds/${index}/theme`, theme),
+  mySongs: (id: string, index: number) =>
+    call<MySubmissionsResponse>('GET', `${league(id)}/rounds/${index}/submissions/mine`),
+  previewSong: (id: string, index: number, link: string, replacing?: string) =>
+    call<PreviewResponse>('POST', `${league(id)}/rounds/${index}/submissions/preview`, {
+      link,
+      ...(replacing ? { replacing } : {}),
+    }),
+  submitSong: (id: string, index: number, song: SongInput) =>
+    call<SubmitResponse>('POST', `${league(id)}/rounds/${index}/submissions`, song),
+  swapSong: (id: string, index: number, songId: string, song: SongInput) =>
+    call<SubmitResponse>('PUT', `${league(id)}/rounds/${index}/submissions/${enc(songId)}`, song),
+  editSong: (
+    id: string,
+    index: number,
+    songId: string,
+    change: { artist?: string; comment?: string | null },
+  ) =>
+    call<SubmitResponse>(
+      'PATCH',
+      `${league(id)}/rounds/${index}/submissions/${enc(songId)}`,
+      change,
+    ),
   leave: (id: string) => call<{ ok: true }>('POST', `${league(id)}/leave`),
 };

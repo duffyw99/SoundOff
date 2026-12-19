@@ -80,6 +80,7 @@ describe('routes that carry song data', () => {
     'GET /api/leagues/:leagueId/rounds/:index/submissions/mine',
     'PATCH /api/leagues/:leagueId/rounds/:index/submissions/:submissionId',
     'POST /api/leagues/:leagueId/rounds/:index/submissions',
+    'POST /api/leagues/:leagueId/rounds/:index/submissions/preview',
     'PUT /api/leagues/:leagueId/rounds/:index/submissions/:submissionId',
   ];
 

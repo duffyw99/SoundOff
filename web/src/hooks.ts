@@ -47,3 +47,24 @@ export function useAsync<T>(load: () => Promise<T>, key: string): AsyncState<T> 
 
   return { data, error, loading, reload: run };
 }
+
+/**
+ * The current time, refreshed every `intervalMs` and whenever the page becomes visible again, so a
+ * countdown is right after the phone has been asleep.
+ */
+export function useNow(intervalMs = 30_000): Date {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const tick = () => setNow(new Date());
+    const timer = window.setInterval(tick, intervalMs);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') tick();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [intervalMs]);
+  return now;
+}

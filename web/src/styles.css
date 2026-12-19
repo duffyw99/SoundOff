@@ -407,3 +407,58 @@ details.fold summary {
 .empty-theme {
   color: var(--muted);
 }
+
+/* ---- songs ---- */
+.song {
+  display: flex;
+  gap: 0.9rem;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  border-top: 2px solid var(--text);
+  padding-top: 0.8rem;
+}
+.song:focus {
+  outline: 3px solid var(--primary);
+  outline-offset: 3px;
+}
+.song-art {
+  width: 8rem;
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: var(--rule);
+  border: 1px solid var(--rule);
+  flex: 0 0 auto;
+}
+.song-body {
+  flex: 1 1 12rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.song-title {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.song-body p {
+  margin: 0.2rem 0;
+}
+.song-comment {
+  font-style: italic;
+}
+.step-heading {
+  margin: 0;
+}
+.plain-list {
+  margin: 0.4rem 0;
+  padding-left: 1.2rem;
+}
+.theme-panel {
+  margin-top: 0;
+}
+.theme-title {
+  font-size: 1.3rem;
+  font-weight: 750;
+  margin: 0.2rem 0;
+  overflow-wrap: anywhere;
+}
