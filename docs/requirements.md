@@ -32,7 +32,7 @@ SoundOff! is a private, small-scale social music game. Friends join a league, re
 ### 3.1 In scope for v1
 
 - Leagues, invite links, members, and admins
-- Preset and custom themes, with admin-set themes for every round
+- Preset and custom themes, with admin-set themes for every round, or the "King of the Hill" style where the previous round's winner sets a later theme (FR-4.4)
 - Rounds with a submission phase, a voting phase, and a reveal
 - Submission by pasted YouTube link, with optional comment, multiple songs per player (1 to 10, admin-configured)
 - Fixed randomized tracklist and in-app IFrame player
@@ -46,7 +46,6 @@ SoundOff! is a private, small-scale social music game. Friends join a league, re
 
 - Accelerated and Speedy pacing
 - Competitive Mode
-- Theme-as-you-go (previous winner sets the next theme)
 - "Previously played" warnings across rounds and leagues
 - Hard artist-duplicate blocking
 - Optional host-only "Export to YouTube playlist" (requires OAuth; see Section 9)
@@ -90,7 +89,7 @@ Requirements are labeled for traceability: **FR** (functional), **NFR** (non-fun
 | ID | Requirement | Pri |
 |---|---|---|
 | FR-2.1 | A league is created by the app owner, or by any approved member when the app setting allows it (FR-1.13). The creator becomes the league's owner. The owner can promote members to admin and demote them. | M |
-| FR-2.2 | League settings: name, number of rounds (1 to 100), songs per player per round (1 to 10), upvote pool (up to 100), per-song cap, downvotes on or off with a downvote pool, comment visibility during voting (anonymous or hidden until reveal), duplicate-artist mode (off, warn, block), pacing style, default phase lengths. | M |
+| FR-2.2 | League settings: name, number of rounds (1 to 100), songs per player per round (1 to 10), upvote pool (up to 100), per-song cap, downvotes on or off with a downvote pool, comment visibility during voting (anonymous or hidden until reveal), duplicate-artist mode (off, warn, block), pacing style, default phase lengths, and theme style (admin-set or King of the Hill). | M |
 | FR-2.3 | Scoring settings lock when the first round opens. Theme, title, description, and deadlines remain editable by admins. | M |
 | FR-2.4 | A league has a minimum of 3 active players for a round to be scoreable. A round with fewer than 2 submitted songs is voided and the admin is notified. | M |
 | FR-2.5 | A league home screen shows the current round, its phase and deadline, the leaderboard, and past rounds. | M |
@@ -116,7 +115,8 @@ Each round moves through a state machine: **Scheduled → Submission → Voting 
 | FR-4.1 | A theme has a title and an optional description. Admins can write custom themes. | M |
 | FR-4.2 | The app ships a library of preset themes in categories (rules and constraints, vibe and situation, personal and storytelling, challenge and niche), which admins can use as a starting point. | S |
 | FR-4.3 | Themes can be set in advance for all rounds, or edited any time before their round opens. | M |
-| FR-4.4 | Theme-as-you-go: the previous round's winner sets the next theme, seeded by two admin-set starting themes, with an admin override after a timeout. | L |
+| FR-4.4 | **King of the Hill theme style.** A league chooses its theme style before launch: `admin` (admins set every theme, the default) or `kingOfTheHill`. In King of the Hill, admins set the themes of rounds 1 and 2. The winner of round N (FR-8.6) sets the theme of round N+2, and may do so from the moment round N is revealed (which is when round N+1 opens) until round N+2 opens. So the winner of round 1 sets round 3's theme during round 2, the winner of round 2 sets round 4's theme during round 3, and so on. Admins can edit any not-yet-open round's theme at any time, including one the winner has set (the "override"). Only the winner, never another member, can set it. The theme style locks at launch. | M |
+| FR-4.6 | If a round opens with no theme because its winner did not set one (or the winner left the league, or the earlier round was void so it has no winner), the scheduled tick picks an unused preset theme (FR-4.2), marks the round's theme as automatic, and admins see a notice. The round never waits for a theme, so the schedule is not delayed. A round-N winner is a single person: ties are broken with the FR-8.6 tiebreakers, and a tie that remains is settled by the earliest submission time. | M |
 | FR-4.5 | The app does not automatically enforce theme compliance. Players self-police through votes. | M |
 
 ### 4.5 Submissions
@@ -243,7 +243,7 @@ Each submission stores `provider` and `trackId`. In v1 a league's rounds all use
 | `deviceTokens/{hash}`, `recoveryTokens/{hash}` | userId, createdAt. The key is an HMAC-SHA-256 of the token using a server secret, so the token itself is never stored |
 | `leagues/{leagueId}` | name, createdAt, createdBy, inviteToken (null when revoked), settings. Sub-collections: `members/{userId}` (role owner/admin/member, displayName, joinedAt) and `joinRequests/{userId}` (displayName, status pending/approved/blocked, createdAt, expiresAt, decidedAt, decidedBy) |
 | `inviteTokens/inv-{token}` | leagueId. Looks up a league from an invite link |
-| `rounds` | id, leagueId, index, theme {title, description}, themeSetBy, phase, deadlines {submissionEnd, votingEnd}, playlistOrder (array of submission IDs, set at voting open), voidedReason |
+| `rounds` | id, leagueId, index, theme {title, description}, themeSetBy (admin, winner or automatic), winnerUserId (set at reveal, used by King of the Hill), phase, deadlines {submissionEnd, votingEnd}, playlistOrder (array of submission IDs, set at voting open), voidedReason |
 | `submissions` | id, roundId, userId, provider, trackId, meta, artist, comment, createdAt |
 | `ballots` | id, roundId, userId, status (draft/final), updatedAt, finalizedAt |
 | `votes` | ballotId, submissionId, upPoints, downPoints, comment |
@@ -341,11 +341,14 @@ Estimates assume one developer working part-time (roughly 8 to 10 hours per week
 
 ### Milestone 2: Rounds and Submissions (about 2 weeks)
 
-- Round CRUD, theme editor, preset theme library, deadlines.
+- **Launch and auto-schedule:** an admin launches a league by choosing a start date and time. All rounds are generated back to back from it: each runs its submission phase (`submissionDays`), then its voting phase (`votingDays`), and the next round opens as soon as the previous round's voting closes. Times are stored as UTC instants.
+- Round list, theme editor (editable until the round opens), preset theme library, manual deadline extension.
+- **King of the Hill theme style** (FR-4.4, FR-4.6): the setting, the rule for who may edit which theme and when, and the automatic preset fallback. Tested with an injected winner; real winners arrive with scoring in Milestone 4.
 - Phase state machine with manual advance and extend, and tests for idempotency.
-- `MusicProvider` (YouTube): URL parsing, metadata, embeddability, duration rule.
+- `MusicProvider` (YouTube): URL parsing, metadata, embeddability, duration rule. The API key lives in Secret Manager; tests and local development use a fake provider.
 - Submission screen with validation, hard duplicate block, soft warnings, comment, edit and swap.
 - Visibility filter v1 and the first anonymity tests.
+- Issue list: `docs/issues/milestone-2.md`.
 - **Exit criteria:** a full submission phase works for 5 test users, and no endpoint leaks submitter identity.
 
 ### Milestone 3: Playlist and Voting (about 2 to 3 weeks)
@@ -358,7 +361,7 @@ Estimates assume one developer working part-time (roughly 8 to 10 hours per week
 
 ### Milestone 4: Scoring, Reveal, Leaderboard (about 2 weeks)
 
-- Results computation and the scoring reference in Section 7, with unit tests for every listed edge case.
+- Results computation and the scoring reference in Section 7, including recording each round's winner (`winnerUserId`) at reveal so King of the Hill can use it, with unit tests for every listed edge case.
 - Reveal walkthrough and full results table.
 - Leaderboard, tiebreakers, percentages, round archive.
 - Recompute tool (admin-only) to rebuild results and standings from raw votes.
