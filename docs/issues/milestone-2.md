@@ -195,9 +195,9 @@ Ready to turn into GitHub issues with `python3 scripts/create-issues.py docs/iss
 **Refs:** Milestone 2 exit criteria
 
 **Tasks**
-- [ ] Browser test: launch, edit themes, five users submit, a duplicate is refused, a late submission is refused
-- [ ] Browser test: an admin and a member each fetch every round and submission endpoint; neither sees a submitter before the reveal
-- [ ] Run the same on the deployed dev service with the real API key and real phones
+- [x] Browser test: launch, edit themes, five users submit, a duplicate is refused, a late submission is refused (`scripts/e2e/m2-browser.py`, see `docs/m2-exit-check.md`)
+- [x] Browser test: an admin and a member each fetch every round and submission endpoint; neither sees a submitter before the reveal (same script)
+- [ ] Run the same on the deployed dev service with the real API key and real phones (checklist in `docs/m2-exit-check.md`, part 2: yours to tick)
 
 **Acceptance criteria**
 - A full submission phase works for 5 test users, and no endpoint leaks submitter identity
