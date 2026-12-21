@@ -325,6 +325,40 @@ describe('King of the Hill', () => {
     });
   });
 
+  it('tells the winner, and only the winner, that they won the choice of round 3', async () => {
+    const w = await sameWinnerWorld();
+    clockTo(w, 8);
+    const flagged = async (who: string) =>
+      (await listRounds(w.h.ctx, who, w.league.id)).rounds.map(
+        (r) => r.winnerMayEditTheme === true,
+      );
+    expect(await flagged(w.sam.userId)).toEqual([false, false, true, false, false]);
+    expect(await flagged(w.pat.userId)).toEqual([false, false, false, false, false]);
+    // An admin who can edit anything is not told they won unless they did.
+    expect(await flagged(w.owner.id)).toEqual([false, false, false, false, false]);
+    clockTo(w, 15); // round 3 has opened: the window is closed
+    expect(await flagged(w.sam.userId)).toEqual([false, false, false, false, false]);
+  });
+
+  it('tells an admin who won that they won', async () => {
+    const w = await sameWinnerWorld();
+    const doc = await roundDoc(w, 1);
+    await w.h.ctx.db.set(paths.round(w.league.id, 1), { ...doc, winnerUserId: w.owner.id });
+    clockTo(w, 8);
+    const view = await listRounds(w.h.ctx, w.owner.id, w.league.id);
+    expect(view.rounds[2]).toMatchObject({ canEditTheme: true, winnerMayEditTheme: true });
+    expect(view.rounds[3]?.winnerMayEditTheme).toBeUndefined();
+  });
+
+  it('never says it in a league where admins choose the themes', async () => {
+    const w = await launched({ rounds: 5 });
+    const doc = await roundDoc(w, 1);
+    await w.h.ctx.db.set(paths.round(w.league.id, 1), { ...doc, winnerUserId: w.sam.userId });
+    clockTo(w, 8);
+    const view = await listRounds(w.h.ctx, w.sam.userId, w.league.id);
+    expect(view.rounds.some((r) => r.winnerMayEditTheme)).toBe(false);
+  });
+
   it('lets only that winner do it, and only for round 3', async () => {
     const w = await sameWinnerWorld();
     clockTo(w, 8);

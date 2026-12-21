@@ -351,7 +351,7 @@ describe('round list and theme editor', () => {
     renderApp('/leagues/l1/rounds');
     expect(await screen.findByText(/2 rounds still need a theme/)).toBeInTheDocument();
     expect(screen.getByText('chosen by a winner')).toBeInTheDocument();
-    expect(screen.getByText(/The winner of round 2 can set it\./)).toBeInTheDocument();
+    expect(screen.getByText(/Waiting for the winner of round 2 to choose it/)).toBeInTheDocument();
   });
 
   it('marks themes that were filled in automatically', async () => {

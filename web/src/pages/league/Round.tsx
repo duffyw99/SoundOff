@@ -9,6 +9,7 @@ import { usePageTitle } from '../../title';
 import { useLeague } from './context';
 import { PHASE_LABEL, phaseNow } from './roundState';
 import { Submissions } from './Submissions';
+import { WinnerThemePrompt } from './WinnerThemePrompt';
 import type { RoundView } from '@soundoff/shared';
 
 /** One round, for any member: its theme, how long is left, and the player's own songs. */
@@ -45,6 +46,7 @@ export function RoundPage() {
       leagueName={league.name}
       round={round}
       onStale={() => void rounds.reload()}
+      onChanged={() => void rounds.reload()}
     />
   );
 }
@@ -54,11 +56,13 @@ function RoundDetail({
   leagueName,
   round,
   onStale,
+  onChanged,
 }: {
   leagueId: string;
   leagueName: string;
   round: RoundView;
   onStale: () => void;
+  onChanged: () => void;
 }) {
   const now = useNow();
   const phase = phaseNow(round, now);
@@ -85,6 +89,15 @@ function RoundDetail({
           {PHASE_LABEL[phase]}
         </Tag>
       </p>
+
+      {round.winnerMayEditTheme && (
+        <WinnerThemePrompt
+          leagueId={leagueId}
+          round={round}
+          onChanged={onChanged}
+          onStale={onStale}
+        />
+      )}
 
       <section className="panel theme-panel" aria-labelledby="theme-heading">
         <h2 id="theme-heading">Theme</h2>

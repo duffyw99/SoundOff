@@ -93,6 +93,15 @@ function toResponse(
       canEditTheme: editor !== null,
     };
     if (visible && round.theme && round.themeSetBy) view.themeSetBy = round.themeSetBy;
+    // Asked again as an ordinary member, so an admin who is also the winner is told they won.
+    const asMember = themeEditor({
+      style: league.settings.themeStyle,
+      roundIndex: round.index,
+      userId: viewer.id,
+      userIsAdmin: false,
+      rounds: facts,
+    });
+    if (asMember === 'winner') view.winnerMayEditTheme = true;
     return view;
   });
   return { launched: true, startsAt: league.launch.startsAt, rounds: views };
