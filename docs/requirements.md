@@ -83,6 +83,7 @@ Requirements are labeled for traceability: **FR** (functional), **NFR** (non-fun
 | FR-1.13 | **Who can create leagues.** By default only the app owner. An app setting lets any approved member create leagues. A person with only a pending request can never create one. | M |
 | FR-1.14 | Public endpoints (invite lookup, join request, recovery link, setup) are rate limited per address. State-changing requests that come from another website are refused. | M |
 | FR-1.15 | A signed-in person can sign out of a browser. | S |
+| FR-1.16 | **One account, many leagues.** Someone who is already signed in and opens a second league's invite link is not asked for a name: the request uses the name on their account, and any name sent with it is ignored. Only a new browser is asked for a name (and gets an account). | M |
 
 ### 4.2 Leagues
 
@@ -94,6 +95,8 @@ Requirements are labeled for traceability: **FR** (functional), **NFR** (non-fun
 | FR-2.4 | A league has a minimum of 3 active players for a round to be scoreable. A round with fewer than 2 submitted songs is voided and the admin is notified. | M |
 | FR-2.5 | A league home screen shows the current round, its phase and deadline, the leaderboard, and past rounds. | M |
 | FR-2.8 | After a league is launched, the settings that shape the schedule and the theme process (number of rounds, phase lengths, pacing, theme style) cannot be changed. Other settings and the league name can. | M |
+| FR-2.9 | **Delete a league.** An admin can delete a league from Settings. They must type the league's exact name, and are told it removes the members, rounds, songs and invite link for everyone and cannot be undone. Other leagues are untouched, and former members get "not found" for it. If a deletion stops part way, an admin can run it again. | M |
+| FR-2.10 | A league saved before a setting existed shows that setting's default instead of leaving it blank (it used to blank the Rounds and Settings screens). | M |
 
 ### 4.3 Rounds and Phases
 
@@ -134,6 +137,8 @@ Each round moves through a state machine: **Scheduled → Submission → Voting 
 | FR-5.3 | A video that is not embeddable is rejected with a clear message asking the player to choose another upload. | M |
 | FR-5.4 | The same video ID cannot be submitted twice in the same round (hard block). | M |
 | FR-5.5 | A soft warning appears when a normalized title or artist matches another submission in the round. The player can continue. | S |
+| FR-5.18 | A warning that another song in the round has the same artist is shown in red, so it is not missed. It is still only a warning. | M |
+| FR-5.19 | From the moment submissions close, the round page lists every song in the round for every member, in no meaningful order and with no names. The member's own pick is marked "Your pick". After the reveal the list says who picked each song. The server decides what each person may see; this screen only lists it. | M |
 | FR-5.6 | An editable "artist" field defaults from the channel name (with " - Topic" and "VEVO" cleaned). It is used for duplicate-artist warnings. | S |
 | FR-5.7 | A player can add an optional comment, and can swap the song or edit the comment until the submission deadline. | M |
 | FR-5.8 | Submissions and their submitters are never visible to other players before the reveal. A player sees only their own submissions. | M |

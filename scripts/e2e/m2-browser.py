@@ -111,11 +111,18 @@ with sync_playwright() as pw:
         owner.wait_for_timeout(4000)
     check('round 1 opened for submissions', owner.locator('text=Taking songs').count() >= 1)
 
+    warned = []
+
     def submit(page, vid, artist=None, comment=None):
         page.goto(f'{L}/rounds/1')
         page.get_by_label('YouTube link').fill(watch(vid))
         page.click('button:has-text("Check link")')
         page.get_by_label('Comment').wait_for(timeout=8000)
+        strong = page.locator('.warning-strong')
+        if strong.count():
+            colors = page.evaluate("[getComputedStyle(document.querySelector('.warning-strong')).color, getComputedStyle(document.body).color]")
+            check('a repeated-artist warning is shown in a different (red) colour from the text', colors[0] != colors[1], str(colors))
+            warned.append(True)
         if artist is not None and page.get_by_label('Artist').count(): page.get_by_label('Artist').fill(artist)
         if comment: page.get_by_label('Comment').fill(comment)
         page.click('button:has-text("Submit song")')
@@ -202,6 +209,54 @@ with sync_playwright() as pw:
         text = json.dumps(songs)
         check(f'{who} sees all five songs once voting opens, with no submitter fields',
               len(songs.get('songs', [])) == 5 and not re.search(r'submitter|userId|displayName', text), text[:200])
+
+
+    # --- during voting everyone sees every song, with no names, and their own is marked
+    for who in (NAMES[1], NAMES[2]):
+        ctx, page = people[who]
+        page.goto(f'{L}/rounds/1')
+        page.wait_for_selector('h2:has-text("Songs in this round")', timeout=8000)
+        page.wait_for_selector('.song', timeout=8000)
+        text = page.inner_text('main')
+        check(f'{who} sees all five songs on the round page during voting', page.locator('.song').count() == 5, text[:200])
+        check(f'{who} sees exactly one song marked as their own', page.locator('text=Your pick').count() == 1)
+        check(f'{who} sees nobody else\'s name on the round page', not any(n in text for n in NAMES if n != who))
+    check('the repeated-artist warning appeared at least once and was red', len(warned) > 0)
+
+    # --- one person, two leagues, one account: no name asked for the second
+    owner.goto(BASE + '/leagues/new')
+    owner.get_by_label('League name').fill('Second League')
+    owner.click('button:has-text("Create league")')
+    owner.wait_for_url(re.compile(r'/leagues/l_[^/]+/invite'), timeout=8000)
+    second_id = re.search(r'/leagues/(l_[^/]+)', owner.url).group(1)
+    second_invite = owner.get_by_label('Invite link').input_value()
+    member = people[NAMES[2]][1]
+    member.goto(second_invite)
+    member.wait_for_selector('button:has-text("Ask to join")', timeout=8000)
+    check('a signed-in person is not asked for a name when joining a second league', member.get_by_label('Your name').count() == 0)
+    member.click('button:has-text("Ask to join")')
+    member.wait_for_selector('text=waiting for an admin', timeout=8000)
+    owner.goto(f'{BASE}/leagues/{second_id}/requests')
+    owner.wait_for_selector(f'button:has-text("Approve {NAMES[2]}")', timeout=8000)
+    check('the admin sees the request under the person\'s existing name', owner.locator(f'text={NAMES[2]}').count() > 0)
+    owner.click(f'button:has-text("Approve {NAMES[2]}")')
+    owner.wait_for_selector(f'button:has-text("Approve {NAMES[2]}")', state='detached', timeout=8000)
+    member.goto(BASE + '/')
+    member.wait_for_selector('text=Second League', timeout=8000)
+    check('the same account now sees both leagues', member.locator('text=Friday Picks').count() >= 1 and member.locator('text=Second League').count() >= 1)
+
+    # --- an admin deletes the second league; the first is untouched
+    owner.goto(f'{BASE}/leagues/{second_id}/settings')
+    owner.click('button:has-text("Delete league")')
+    owner.get_by_label('Type Second League to confirm').fill('Second League')
+    owner.click('button:has-text("Delete this league for good")')
+    owner.wait_for_url(re.compile(r'/$'), timeout=8000)
+    check('deleting the league returns to the home screen', owner.locator('text=Friday Picks').count() >= 1)
+    check('the deleted league is no longer listed for its owner', owner.locator('text=Second League').count() == 0)
+    r = people[NAMES[2]][0].request.get(f'{BASE}/api/leagues/{second_id}')
+    check('the deleted league answers "not found" to its former members', r.status == 404, str(r.status))
+    r = people[NAMES[2]][0].request.get(f'{BASE}/api/leagues/{league_id}')
+    check('the first league is untouched', r.status == 200)
 
     browser.close()
 bad = results.count(False)

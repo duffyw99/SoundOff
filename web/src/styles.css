@@ -320,6 +320,10 @@ textarea[aria-invalid='true'] {
   color: var(--muted);
   font-size: 0.9rem;
 }
+.warning-strong {
+  color: var(--danger);
+  font-weight: 650;
+}
 .row-confirm {
   background: var(--danger-bg);
   padding: 0.8rem;

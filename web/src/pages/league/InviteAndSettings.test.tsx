@@ -1,7 +1,7 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fakeServer, leagueFixture, meFixture, renderApp } from '../../testing';
+import { fakeServer, leagueFixture, meFixture, renderApp, reply } from '../../testing';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -70,5 +70,60 @@ describe('Settings', () => {
     expect(await screen.findByText('Settings saved.')).toBeInTheDocument();
     const patch = calls.find((c) => c.method === 'PATCH');
     expect((patch?.body as { settings: { rounds: number } }).settings.rounds).toBe(12);
+  });
+});
+
+describe('Delete league', () => {
+  const server = (extra = {}) =>
+    fakeServer({
+      ...base,
+      'GET /api/leagues/:id': leagueFixture(),
+      'DELETE /api/leagues/:id': { ok: true },
+      ...extra,
+    });
+
+  it('needs the league name typed, then deletes once and goes home', async () => {
+    const { calls } = server();
+    renderApp('/leagues/l1/settings');
+    await userEvent.click(await screen.findByRole('button', { name: /Delete league/ }));
+    const confirm = screen.getByRole('button', { name: 'Delete this league for good' });
+    expect(confirm).toBeDisabled();
+    const field = screen.getByLabelText('Type Friday Picks to confirm');
+    expect(field).toHaveFocus();
+    await userEvent.type(field, 'friday picks');
+    expect(confirm).toBeDisabled();
+    await userEvent.clear(field);
+    await userEvent.type(field, 'Friday Picks');
+    expect(confirm).toBeEnabled();
+    await userEvent.dblClick(confirm);
+    await waitFor(() => expect(screen.queryByLabelText(/to confirm/)).not.toBeInTheDocument());
+    const deletes = calls.filter((c) => c.method === 'DELETE');
+    expect(deletes).toHaveLength(1);
+    expect(deletes[0]).toMatchObject({ path: '/api/leagues/l1', body: { name: 'Friday Picks' } });
+  });
+
+  it('can be backed out of without sending anything', async () => {
+    const { calls } = server();
+    renderApp('/leagues/l1/settings');
+    const trigger = await screen.findByRole('button', { name: /Delete league/ });
+    await userEvent.click(trigger);
+    await userEvent.click(screen.getByRole('button', { name: 'Keep it' }));
+    expect(screen.queryByLabelText(/to confirm/)).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /Delete league/ })).toHaveFocus(),
+    );
+    expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
+  });
+
+  it('shows the server’s reason and stays open when deleting fails', async () => {
+    server({
+      'DELETE /api/leagues/:id': () => reply(403, { error: 'Only league admins can do that.' }),
+    });
+    renderApp('/leagues/l1/settings');
+    await userEvent.click(await screen.findByRole('button', { name: /Delete league/ }));
+    await userEvent.type(screen.getByLabelText(/to confirm/), 'Friday Picks');
+    await userEvent.click(screen.getByRole('button', { name: 'Delete this league for good' }));
+    expect(await screen.findByText('Only league admins can do that.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Delete this league for good' })).toBeEnabled();
   });
 });

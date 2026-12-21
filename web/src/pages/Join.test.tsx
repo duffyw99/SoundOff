@@ -40,6 +40,19 @@ describe('Join', () => {
     expect(await screen.findByText(/waiting for an admin/)).toBeInTheDocument();
   });
 
+  it('someone already signed in is not asked for a name again, and sends none', async () => {
+    const { calls } = fakeServer({
+      'GET /api/me': () => meFixture({ leagues: [] }),
+      'GET /api/invites/:t': { leagueName: 'Second League' },
+      'POST /api/invites/:t/requests': { status: 'pending', leagueName: 'Second League' },
+    });
+    renderApp(`/join/${TOKEN}`);
+    await userEvent.click(await screen.findByRole('button', { name: 'Ask to join' }));
+    expect(screen.queryByLabelText('Your name')).not.toBeInTheDocument();
+    expect(await screen.findByText(/waiting for an admin/)).toBeInTheDocument();
+    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({});
+  });
+
   it('never says blocked', async () => {
     fakeServer({
       'GET /api/me': () => meFixture({ isOwner: false, canCreateLeagues: false, leagues: [] }),

@@ -146,7 +146,11 @@ function Timeline({
   }
 }
 
-/** Once submissions close, the player can still see their own pick. Voting arrives in a later update. */
+/**
+ * Once submissions close, everyone in the league sees every song, with no names. Who picked what
+ * shows only after the reveal. The server decides what each person may see; this just lists it.
+ * Voting itself arrives in a later update.
+ */
 function AfterSubmissions({
   leagueId,
   round,
@@ -156,27 +160,47 @@ function AfterSubmissions({
   round: RoundView;
   phase: 'voting' | 'revealed';
 }) {
-  const mine = useAsync(
-    () => api.mySongs(leagueId, round.index),
-    `${leagueId}:${round.index}:after`,
+  const songs = useAsync(
+    () => api.roundSongs(leagueId, round.index),
+    `${leagueId}:${round.index}:${phase}:songs`,
   );
+  const list = songs.data?.songs ?? [];
   return (
-    <section className="group" aria-labelledby="your-songs-after">
-      <h2 id="your-songs-after">Your {mine.data?.limit === 1 ? 'song' : 'songs'}</h2>
-      {mine.loading && !mine.data && <Loading label="Loading your songs…" />}
-      {mine.error && !mine.data && <Notice kind="error">{mine.error.message}</Notice>}
-      {mine.data && mine.data.submissions.length === 0 && (
-        <p>You did not submit a song in this round.</p>
+    <section className="group" aria-labelledby="round-songs">
+      <h2 id="round-songs">Songs in this round</h2>
+      {songs.loading && !songs.data && <Loading label="Loading the songs…" />}
+      {songs.error && !songs.data && (
+        <>
+          <Notice kind="error">{songs.error.message}</Notice>
+          <Button onClick={() => void songs.reload()}>Try again</Button>
+        </>
+      )}
+      {songs.data && list.length === 0 && <p>Nobody submitted a song in this round.</p>}
+      {list.length > 0 && (
+        <p className="row-meta">
+          {list.length} {list.length === 1 ? 'song' : 'songs'}.{' '}
+          {phase === 'voting'
+            ? 'Nobody’s name is shown until the reveal.'
+            : 'Here is who picked what.'}
+        </p>
       )}
       <div className="stack">
-        {mine.data?.submissions.map((song) => (
-          <SongCard key={song.id} song={song} heading="h3" />
+        {list.map((song) => (
+          <SongCard key={song.id} song={song} heading="h3">
+            {(song.mine || song.submitter) && (
+              <p className="row-meta">
+                {song.mine && <Tag>Your pick</Tag>}
+                {song.mine && song.submitter ? ' ' : ''}
+                {song.submitter && !song.mine && `Picked by ${song.submitter.displayName}`}
+              </p>
+            )}
+          </SongCard>
         ))}
       </div>
       <p className="row-meta">
         {phase === 'voting'
-          ? 'Voting opens up in a coming update. Nobody’s picks are shown until the reveal.'
-          : 'The reveal opens up in a coming update.'}
+          ? 'Voting opens up in a coming update.'
+          : 'Scores arrive in a coming update.'}
       </p>
     </section>
   );

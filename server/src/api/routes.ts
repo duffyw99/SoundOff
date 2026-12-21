@@ -13,7 +13,14 @@ import {
   requestToJoin,
   unblock,
 } from '../domain/joinRequests';
-import { changeInvite, createLeague, getInvite, getLeague, updateLeague } from '../domain/leagues';
+import {
+  changeInvite,
+  createLeague,
+  deleteLeague,
+  getInvite,
+  getLeague,
+  updateLeague,
+} from '../domain/leagues';
 import { buildMe, canCreateLeagues } from '../domain/me';
 import {
   editSong,
@@ -184,6 +191,12 @@ export const apiRoutes: FastifyPluginAsync<ApiOptions> = async (app: FastifyInst
         name: body.name,
         settings: body.settings,
       });
+    });
+
+    secured.delete<{ Params: Params }>('/leagues/:leagueId', async (request) => {
+      const body = bodyOf(request);
+      await deleteLeague(ctx, user(request).id, request.params.leagueId ?? '', body.name);
+      return { ok: true };
     });
 
     secured.post<{ Params: Params }>('/leagues/:leagueId/invite/regenerate', async (request) => ({

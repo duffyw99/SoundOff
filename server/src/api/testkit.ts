@@ -66,7 +66,7 @@ export function makeApi(overrides: Partial<ApiOptions> = {}) {
         request('POST', url, body, headers),
       put: (url: string, body?: unknown) => request('PUT', url, body),
       patch: (url: string, body?: unknown) => request('PATCH', url, body),
-      delete: (url: string) => request('DELETE', url),
+      delete: (url: string, body?: unknown) => request('DELETE', url, body),
       /** The device token this browser currently holds, if any. */
       get deviceCookie() {
         return jar.get(DEVICE_COOKIE);

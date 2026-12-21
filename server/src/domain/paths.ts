@@ -22,6 +22,7 @@ export const paths = {
   invite: (token: string) => `inviteTokens/inv-${token}`,
   members: (leagueId: string) => `leagues/${leagueId}/members`,
   member: (leagueId: string, userId: string) => `leagues/${leagueId}/members/${userId}`,
+  rounds: (leagueId: string) => `leagues/${leagueId}/rounds`,
   /** leagues/{leagueId}/rounds/{index}: created when the league is launched; index is 1, 2, 3, ... */
   round: (leagueId: string, index: number) => `leagues/${leagueId}/rounds/${index}`,
   /** leagues/{leagueId}/rounds/{index}/entries/{userId}: all of one player's songs for the round */
@@ -31,6 +32,7 @@ export const paths = {
   /** leagues/{leagueId}/rounds/{index}/claims/{key}: who holds a video, title or artist in the round */
   claim: (leagueId: string, index: number, key: string) =>
     `leagues/${leagueId}/rounds/${index}/claims/${key}`,
+  claims: (leagueId: string, index: number) => `leagues/${leagueId}/rounds/${index}/claims`,
   joinRequests: (leagueId: string) => `leagues/${leagueId}/joinRequests`,
   joinRequest: (leagueId: string, userId: string) => `leagues/${leagueId}/joinRequests/${userId}`,
 };

@@ -17,6 +17,9 @@ interface Saved {
  * The player's own songs for a round that is taking submissions: add one, swap one, or edit its
  * comment and artist, until the deadline. Nothing here ever shows anyone else's song.
  */
+/** A repeated artist is the warning people most need to notice, so it is shown in red. */
+const warningClass = (code: string) => (code === 'same-artist' ? 'warning-strong' : undefined);
+
 export function Submissions({ leagueId, roundIndex }: { leagueId: string; roundIndex: number }) {
   const mine = useAsync(() => api.mySongs(leagueId, roundIndex), `${leagueId}:${roundIndex}`);
   const [mode, setMode] = useState<{ kind: 'swap' | 'edit'; id: string } | null>(null);
@@ -69,7 +72,9 @@ export function Submissions({ leagueId, roundIndex }: { leagueId: string; roundI
           {saved.warnings.length > 0 && (
             <ul className="plain-list">
               {saved.warnings.map((w) => (
-                <li key={w.code}>{w.message}</li>
+                <li key={w.code} className={warningClass(w.code)}>
+                  {w.message}
+                </li>
               ))}
             </ul>
           )}
@@ -261,7 +266,9 @@ function LinkFlow({
             <strong>Worth knowing:</strong>
             <ul className="plain-list">
               {warnings.map((w) => (
-                <li key={w.code}>{w.message}</li>
+                <li key={w.code} className={warningClass(w.code)}>
+                  {w.message}
+                </li>
               ))}
             </ul>
             You can still go ahead.
