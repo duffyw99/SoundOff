@@ -50,8 +50,13 @@ describe('who may touch stored submissions', () => {
 
   it('reads the whole set of a round’s songs in exactly one place, which applies the filter', () => {
     const text = readFileSync(join(SRC, 'domain/submissions.ts'), 'utf8');
-    expect(text.match(/paths\.entries\(/g)).toHaveLength(1);
-    const body = text.slice(text.indexOf('export async function listRoundSongs'));
+    // The one other listing is deleteRoundSongs, which only deletes (a league being removed).
+    const removal = text.slice(text.indexOf('export async function deleteRoundSongs'));
+    expect(removal.match(/paths\.entries\(/g)).toHaveLength(1);
+    expect(removal).not.toMatch(/return|visibleSongs|SongView/);
+    const reading = text.replace(removal, '');
+    expect(reading.match(/paths\.entries\(/g)).toHaveLength(1);
+    const body = reading.slice(reading.indexOf('export async function listRoundSongs'));
     expect(body.indexOf('paths.entries(')).toBeGreaterThan(-1);
     expect(body.indexOf('visibleSongs(')).toBeGreaterThan(body.indexOf('paths.entries('));
   });

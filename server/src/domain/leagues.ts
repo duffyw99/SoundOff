@@ -1,4 +1,5 @@
 import {
+  DEFAULT_LEAGUE_SETTINGS,
   normalizeLeagueName,
   resolveLeagueSettings,
   type LeagueSettings,
@@ -10,6 +11,7 @@ import type { InviteDoc, LeagueDoc, MemberDoc, MembershipDoc } from './docs';
 import { DomainError } from './errors';
 import { assertLeagueId, requireAdmin, requireMember } from './access';
 import { paths } from './paths';
+import { deleteRoundSongs } from './submissions';
 import type { SignedInUser } from './users';
 
 function cleanName(input: unknown): string {
@@ -42,7 +44,8 @@ function toView(
     name: league.name,
     role: member.role,
     createdAt: league.createdAt,
-    settings: league.settings,
+    // Leagues saved before a setting existed lack it: show the default rather than nothing.
+    settings: { ...DEFAULT_LEAGUE_SETTINGS, ...league.settings },
     launched: league.launch !== undefined,
   };
   if (includeInvite) view.inviteToken = league.inviteToken;
@@ -170,3 +173,51 @@ export async function getInvite(ctx: Ctx, token: string): Promise<{ leagueName: 
 }
 
 export { assertLeagueId };
+
+/**
+ * Deletes a league and everything in it: members, join requests, rounds, songs and the invite
+ * link. Admins only, and the caller must type the league's name, so a stray tap cannot do it.
+ * It cannot be undone.
+ *
+ * A league can hold more than one transaction may write, so this deletes in steps. The order
+ * matters: the invite goes first (nobody new can join), the league document and the caller's own
+ * membership go last, so an admin can run it again if it stops part way.
+ */
+export async function deleteLeague(
+  ctx: Ctx,
+  userId: string,
+  leagueId: string,
+  confirmName: unknown,
+): Promise<void> {
+  await requireAdmin(ctx.db, leagueId, userId);
+  const league = await ctx.db.get<LeagueDoc>(paths.league(leagueId));
+  if (league) {
+    if (typeof confirmName !== 'string' || confirmName.trim() !== league.name) {
+      throw new DomainError('invalid', 'Type the exact name of the league to delete it.');
+    }
+    if (league.inviteToken) await ctx.db.delete(paths.invite(league.inviteToken));
+  }
+
+  const rounds = await ctx.db.list(paths.rounds(leagueId));
+  for (const { id } of rounds) {
+    const index = Number(id);
+    await deleteRoundSongs(ctx, leagueId, index);
+    await ctx.db.delete(paths.round(leagueId, index));
+  }
+
+  for (const { id: requester } of await ctx.db.list(paths.joinRequests(leagueId))) {
+    await ctx.db.delete(paths.joinRequest(leagueId, requester));
+    await ctx.db.delete(paths.myRequest(requester, leagueId));
+  }
+
+  const members = await ctx.db.list(paths.members(leagueId));
+  for (const { id: member } of members) {
+    if (member === userId) continue;
+    await ctx.db.delete(paths.membership(member, leagueId));
+    await ctx.db.delete(paths.member(leagueId, member));
+  }
+
+  await ctx.db.delete(paths.league(leagueId));
+  await ctx.db.delete(paths.membership(userId, leagueId));
+  await ctx.db.delete(paths.member(leagueId, userId));
+}

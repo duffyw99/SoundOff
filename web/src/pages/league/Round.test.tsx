@@ -37,6 +37,8 @@ function songServer(
     limit?: number;
     songs?: ReturnType<typeof songFixture>[];
     phase?: Parameters<typeof liveRound>[1];
+    /** What the league-wide songs endpoint answers once submissions have closed. */
+    all?: Record<string, unknown>[];
   } = {},
 ) {
   const songs = [...(options.songs ?? [])];
@@ -48,6 +50,10 @@ function songServer(
       rounds: [liveRound(1, options.phase ?? 'submission')],
     },
     'GET /api/leagues/:id/rounds/:index/submissions/mine': () => ({ limit, submissions: songs }),
+    'GET /api/leagues/:id/rounds/:index/songs': () => ({
+      phase: options.phase ?? 'submission',
+      songs: options.all ?? [],
+    }),
     'POST /api/leagues/:id/rounds/:index/submissions/preview': ({ body }) => {
       const link = (body as { link: string }).link;
       const n = Number(/(\d+)$/.exec(link)?.[1] ?? 1);
@@ -147,19 +153,48 @@ describe('round page', () => {
     expect(await screen.findByRole('heading', { name: 'Round not found' })).toBeInTheDocument();
   });
 
-  it('after submissions close, shows only the player’s own song, read only', async () => {
-    songServer({ phase: 'voting', songs: [songFixture(1)] });
+  const others = (n: number) => songFixture(n, { mine: false });
+  const own = (n: number) => songFixture(n, { mine: true });
+
+  it('during voting, lists every song with no names, and marks the player’s own', async () => {
+    songServer({ phase: 'voting', all: [others(1), own(2), others(3)] });
     renderApp('/leagues/l1/rounds/1');
     expect(await screen.findByText('Song 1')).toBeInTheDocument();
+    expect(screen.getByText('Song 2')).toBeInTheDocument();
+    expect(screen.getByText('Song 3')).toBeInTheDocument();
+    expect(screen.getByText(/3 songs\./)).toBeInTheDocument();
+    expect(screen.getAllByText('Your pick')).toHaveLength(1);
+    expect(screen.getByText(/Nobody’s name is shown until the reveal/)).toBeInTheDocument();
+    expect(screen.queryByText(/Picked by/)).not.toBeInTheDocument();
     expect(screen.getByText(/Voting opens up in a coming update/)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Swap song/ })).not.toBeInTheDocument();
     expect(screen.queryByLabelText('YouTube link')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Swap song/ })).not.toBeInTheDocument();
   });
 
-  it('says so when the player did not submit', async () => {
-    songServer({ phase: 'revealed' });
+  it('after the reveal, says who picked each song', async () => {
+    const withName = (n: number, name: string) =>
+      songFixture(n, { mine: false, submitter: { id: `u${n}`, displayName: name } });
+    songServer({ phase: 'revealed', all: [withName(1, 'Sam'), own(2)] });
     renderApp('/leagues/l1/rounds/1');
-    expect(await screen.findByText('You did not submit a song in this round.')).toBeInTheDocument();
+    expect(await screen.findByText('Picked by Sam')).toBeInTheDocument();
+    expect(screen.getByText('Your pick')).toBeInTheDocument();
+  });
+
+  it('says so when nobody submitted', async () => {
+    songServer({ phase: 'revealed', all: [] });
+    renderApp('/leagues/l1/rounds/1');
+    expect(await screen.findByText('Nobody submitted a song in this round.')).toBeInTheDocument();
+  });
+
+  it('offers another try when the songs cannot be loaded', async () => {
+    fakeServer({
+      ...base,
+      'GET /api/leagues/:id/rounds': { launched: true, rounds: [liveRound(1, 'voting')] },
+      'GET /api/leagues/:id/rounds/:index/songs': () => reply(500, { error: 'Something broke.' }),
+    });
+    renderApp('/leagues/l1/rounds/1');
+    expect(await screen.findByText('Something broke.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 
   it('never asks for anyone else’s songs', async () => {
@@ -181,6 +216,7 @@ describe('round page', () => {
       ...base,
       'GET /api/leagues/:id/rounds': { launched: true, rounds: [stale] },
       'GET /api/leagues/:id/rounds/:index/submissions/mine': { limit: 1, submissions: [] },
+      'GET /api/leagues/:id/rounds/:index/songs': { phase: 'voting', songs: [] },
     });
     renderApp('/leagues/l1/rounds/1');
     await screen.findByText('Voting');
@@ -392,6 +428,9 @@ describe('changing your mind', () => {
     expect(
       screen.getByText(/Another song in this round is by the same artist/),
     ).toBeInTheDocument();
+    expect(screen.getByText(/Another song in this round is by the same artist/)).toHaveClass(
+      'warning-strong',
+    );
     expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({
       artist: 'Another Name',
       comment: 'Better note',

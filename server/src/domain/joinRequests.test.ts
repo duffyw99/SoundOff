@@ -98,6 +98,25 @@ describe('asking to join with an invite link', () => {
     expect(outcome).toMatchObject({ status: 'member', leagueId: league.id });
   });
 
+  it('uses the signed-in name, and asks for none, when someone already in one league joins another', async () => {
+    const h = makeHarness();
+    const first = await seedLeague(h, 'League One');
+    const { createLeague } = await import('./leagues');
+    const second = await createLeague(h.ctx, first.owner, { name: 'League Two' });
+    const sam = await newRequester(h, first.inviteToken, 'Sam');
+    for (const displayName of [undefined, '', 'Someone Else']) {
+      const outcome = await requestToJoin(h.ctx, {
+        inviteToken: second.inviteToken as string,
+        displayName,
+        userId: sam.userId,
+      });
+      expect(outcome).toMatchObject({ status: 'pending' });
+    }
+    const [request] = await listPending(h.ctx, first.owner.id, second.id);
+    expect(request).toMatchObject({ userId: sam.userId, displayName: 'Sam' });
+    expect(await h.ctx.db.list('users')).toHaveLength(2); // still one account for Sam
+  });
+
   it('lets one person ask to join two leagues', async () => {
     const h = makeHarness();
     const first = await seedLeague(h, 'League One');

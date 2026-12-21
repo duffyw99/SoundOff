@@ -16,6 +16,7 @@ import type {
   MemberDoc,
   MembershipDoc,
   MyRequestDoc,
+  UserDoc,
 } from './docs';
 import { DomainError } from './errors';
 import { paths } from './paths';
@@ -51,7 +52,16 @@ export async function requestToJoin(
 ): Promise<JoinOutcome> {
   const invalidInvite = new DomainError('not-found', 'This invite link is not valid.');
   if (!TOKEN_FORMAT.test(input.inviteToken)) throw invalidInvite;
-  const displayName = cleanDisplayName(input.displayName);
+  // Someone already signed in keeps the name they have: they are not asked for one again, so one
+  // person can belong to several leagues with the same account. A new browser must give a name.
+  let displayName: string;
+  if (input.userId) {
+    const user = await ctx.db.get<UserDoc>(paths.user(input.userId));
+    if (!user) throw new DomainError('unauthorized', 'Not signed in.');
+    displayName = user.displayName;
+  } else {
+    displayName = cleanDisplayName(input.displayName);
+  }
 
   const now = ctx.now();
   const account = input.userId ? undefined : prepareAccount(ctx, displayName);

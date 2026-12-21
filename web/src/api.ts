@@ -8,6 +8,7 @@ import type {
   MeResponse,
   MemberView,
   MySubmissionsResponse,
+  RoundSongsResponse,
   PendingRequestView,
   PreviewResponse,
   RoundsResponse,
@@ -82,6 +83,7 @@ export const api = {
   league: (id: string) => call<LeagueView>('GET', league(id)),
   updateLeague: (id: string, patch: { name?: string; settings?: Partial<LeagueSettings> }) =>
     call<LeagueView>('PATCH', league(id), patch),
+  deleteLeague: (id: string, name: string) => call<{ ok: true }>('DELETE', league(id), { name }),
   regenerateInvite: (id: string) =>
     call<{ inviteToken: string }>('POST', `${league(id)}/invite/regenerate`),
   revokeInvite: (id: string) => call<{ inviteToken: null }>('DELETE', `${league(id)}/invite`),
@@ -110,6 +112,8 @@ export const api = {
     call<RoundsResponse>('POST', `${league(id)}/rounds/${index}/advance`, { from }),
   extendRound: (id: string, index: number, phase: 'submission' | 'voting', to: string) =>
     call<RoundsResponse>('POST', `${league(id)}/rounds/${index}/extend`, { phase, to }),
+  roundSongs: (id: string, index: number) =>
+    call<RoundSongsResponse>('GET', `${league(id)}/rounds/${index}/songs`),
   mySongs: (id: string, index: number) =>
     call<MySubmissionsResponse>('GET', `${league(id)}/rounds/${index}/submissions/mine`),
   previewSong: (id: string, index: number, link: string, replacing?: string) =>

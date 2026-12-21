@@ -530,3 +530,13 @@ export async function listMySubmissions(
     submissions: (entry?.submissions ?? []).filter((s) => ownIds.has(s.id)).map(toView),
   };
 }
+
+/** Removes every song and duplicate-check record of one round. Used when a league is deleted. */
+export async function deleteRoundSongs(ctx: Ctx, leagueId: string, index: number): Promise<void> {
+  for (const { id: key } of await ctx.db.list(paths.claims(leagueId, index))) {
+    await ctx.db.delete(paths.claim(leagueId, index, key));
+  }
+  for (const { id: owner } of await ctx.db.list(paths.entries(leagueId, index))) {
+    await ctx.db.delete(paths.entry(leagueId, index, owner));
+  }
+}
