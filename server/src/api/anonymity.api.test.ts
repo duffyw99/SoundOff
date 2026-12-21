@@ -156,9 +156,14 @@ describe.each(['anonymous', 'hidden'] as const)(
       }
 
       // Whoever submitted nothing sees the same thing, whether they are an admin, the owner or neither.
-      const baseline = outputs.get(w.member.name)!.songs.body;
-      expect(outputs.get(w.owner.name)!.songs.body).toEqual(baseline);
-      expect(outputs.get(w.admin.name)!.songs.body).toEqual(baseline);
+      // (Each person gets their own shuffle, so compare the songs without regard to order.)
+      const byId = (body: { songs: { id: string }[] }) => ({
+        ...body,
+        songs: [...body.songs].sort((a, b) => a.id.localeCompare(b.id)),
+      });
+      const baseline = byId(outputs.get(w.member.name)!.songs.body);
+      expect(byId(outputs.get(w.owner.name)!.songs.body)).toEqual(baseline);
+      expect(byId(outputs.get(w.admin.name)!.songs.body)).toEqual(baseline);
 
       const mineOf = (p: Person) =>
         outputs

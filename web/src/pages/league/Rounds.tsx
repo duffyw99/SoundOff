@@ -414,7 +414,7 @@ function ThemeLine({ round, kingOfTheHill }: { round: RoundView; kingOfTheHill: 
         No theme yet.
         {kingOfTheHill &&
           round.index > ADMIN_ROUNDS_IN_KING_OF_THE_HILL &&
-          ` The winner of round ${round.index - ADMIN_ROUNDS_IN_KING_OF_THE_HILL} can set it.`}
+          ` Waiting for the winner of round ${round.index - ADMIN_ROUNDS_IN_KING_OF_THE_HILL} to choose it. You can set it yourself at any time, and a preset is used if nobody does.`}
       </p>
     );
   }
@@ -442,7 +442,7 @@ function ThemeLine({ round, kingOfTheHill }: { round: RoundView; kingOfTheHill: 
 
 // ------------------------------------------------------------------------------ theme editor
 
-function ThemeEditor({
+export function ThemeEditor({
   leagueId,
   round,
   onSaved,

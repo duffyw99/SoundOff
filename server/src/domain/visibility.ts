@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { CommentVisibility, RoundPhase, SongView } from '@soundoff/shared';
 import type { EntryDoc, SubmissionDoc } from './docs';
 
@@ -67,7 +68,20 @@ export function visibleSongs(input: VisibilityInput): SongView[] {
     }
   }
 
-  // The stored order follows the submitter's ID, and creation order follows who was quicker, so
-  // neither may show through. Song IDs are random, so ordering by them tells nothing.
-  return views.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  return shuffled(views, requesterId);
+}
+
+/**
+ * The order each person sees: a shuffle that is different for every viewer but the same every time
+ * that viewer asks, so a reload does not move things around. The stored order follows the
+ * submitter's ID and who was quicker, so neither may show through. Each song's rank is a hash of
+ * the viewer and the song's random ID, which tells nothing about who submitted it or when.
+ */
+function shuffled(views: SongView[], requesterId: string): SongView[] {
+  const rank = (song: SongView) =>
+    createHash('sha256').update(`${requesterId}:${song.id}`).digest('hex');
+  return views
+    .map((song) => ({ song, key: rank(song) }))
+    .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
+    .map(({ song }) => song);
 }

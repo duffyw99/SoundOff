@@ -6,6 +6,7 @@ import { formatDateTime, timeUntil } from '../../format';
 import { useAsync, useNow } from '../../hooks';
 import { useLeague } from './context';
 import { PHASE_LABEL, currentRound, phaseNow } from './roundState';
+import { WinnerThemePrompt } from './WinnerThemePrompt';
 import type { RoundView } from '@soundoff/shared';
 
 const isAdmin = (role: string) => role === 'owner' || role === 'admin';
@@ -50,6 +51,17 @@ function Rounds({ leagueId }: { leagueId: string }) {
   const current = currentRound(all, now);
   return (
     <>
+      {all
+        .filter((r) => r.winnerMayEditTheme)
+        .map((r) => (
+          <WinnerThemePrompt
+            key={r.index}
+            leagueId={leagueId}
+            round={r}
+            onChanged={() => void rounds.reload()}
+            onStale={() => void rounds.reload()}
+          />
+        ))}
       {current && <Current leagueId={leagueId} round={current} now={now} />}
       <section className="group" aria-labelledby="all-rounds">
         <h2 id="all-rounds">All rounds</h2>
@@ -60,7 +72,7 @@ function Rounds({ leagueId }: { leagueId: string }) {
               <li className="row" key={round.index}>
                 <div className="row-head">
                   <span className="row-name">
-                    {phase === 'scheduled' ? (
+                    {phase === 'scheduled' && !round.winnerMayEditTheme ? (
                       `Round ${round.index}`
                     ) : (
                       <Link to={`/leagues/${leagueId}/rounds/${round.index}`}>

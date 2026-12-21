@@ -100,6 +100,11 @@ export interface RoundView {
   themeSetBy?: ThemeSetBy;
   /** True when the viewer may change this round's theme right now. */
   canEditTheme: boolean;
+  /**
+   * Present (true) only for the King of the Hill winner who earned the right to choose this
+   * round's theme, even if they are also an admin. It is how the app knows to say "you won".
+   */
+  winnerMayEditTheme?: true;
 }
 
 export interface RoundsResponse {

@@ -28,11 +28,19 @@ const names = new Map([
   ['u_bob', 'Bob'],
 ]);
 
+const shown = (
+  phase: RoundPhase,
+  requesterId: string,
+  commentVisibility: 'anonymous' | 'hidden' = 'anonymous',
+  from: readonly EntryDoc[] = entries,
+) => visibleSongs({ phase, requesterId, commentVisibility, entries: from, names });
+
+/** What a person is shown, sorted by ID so the tests about content do not depend on the shuffle. */
 const view = (
   phase: RoundPhase,
   requesterId: string,
   commentVisibility: 'anonymous' | 'hidden' = 'anonymous',
-) => visibleSongs({ phase, requesterId, commentVisibility, entries, names });
+) => [...shown(phase, requesterId, commentVisibility)].sort((a, b) => a.id.localeCompare(b.id));
 
 describe('before voting', () => {
   it.each<RoundPhase>(['scheduled', 'submission'])(
@@ -90,8 +98,48 @@ describe('voting', () => {
     ]);
   });
 
-  it('orders by song ID, not by who submitted', () => {
-    expect(view('voting', 'u_ann').map((s) => s.id)).toEqual(['s_a', 's_b', 's_d']);
+  describe('the order', () => {
+    // Twelve songs from four people, in the order they were stored: by person, then by time.
+    const many: EntryDoc[] = ['u_a', 'u_b', 'u_c', 'u_d'].map((u, i) => ({
+      submissions: [1, 2, 3].map((n) => ({
+        ...song(`s_${u}_${n}`, u),
+        createdAt: `2026-12-11T13:0${i}:0${n}.000Z`,
+      })),
+    }));
+    const ids = (who: string, from = many) =>
+      shown('voting', who, 'anonymous', from).map((x) => x.id);
+    const stored = many.flatMap((e) => e.submissions.map((x) => x.id));
+
+    it('is not the order the songs were stored or submitted in', () => {
+      for (const who of ['u_a', 'u_b', 'u_x']) expect(ids(who)).not.toEqual(stored);
+    });
+
+    it('does not group a person’s songs together or follow the submitters', () => {
+      const order = ids('u_x').map((id) => id.split('_')[2]);
+      expect(order).not.toEqual([...order].sort());
+    });
+
+    it('is the same every time the same person asks, whatever order the data comes in', () => {
+      const reversed = [...many]
+        .reverse()
+        .map((e) => ({ submissions: [...e.submissions].reverse() }));
+      expect(ids('u_x', reversed)).toEqual(ids('u_x'));
+      expect(ids('u_x')).toEqual(ids('u_x'));
+    });
+
+    it('is different for different people', () => {
+      expect(ids('u_a')).not.toEqual(ids('u_b'));
+    });
+
+    it('still shows every song exactly once', () => {
+      expect([...ids('u_x')].sort()).toEqual([...stored].sort());
+    });
+
+    it('is shuffled after the reveal too, with nothing else changed', () => {
+      const out = shown('revealed', 'u_x', 'anonymous', many);
+      expect(out.map((x) => x.id)).not.toEqual(stored);
+      expect(out.every((x) => x.submitter !== undefined)).toBe(true);
+    });
   });
 });
 
