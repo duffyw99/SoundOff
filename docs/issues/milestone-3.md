@@ -123,8 +123,9 @@ Ready to turn into GitHub issues with `python3 scripts/create-issues.py docs/iss
 **Refs:** the Milestone 3 exit criteria
 
 **Tasks**
-- [ ] Extend `scripts/e2e/m2-browser.py` (or a sibling) to vote with five people and check validation and anonymity
-- [ ] A checklist for phones in `docs/m3-exit-check.md`: playback, background and screen lock, a broken video, voting on a small screen
+- [x] A sibling of `scripts/e2e/m2-browser.py`, `scripts/e2e/m3-browser.py`, that votes with five people and checks validation and anonymity (see `docs/m3-exit-check.md`)
+- [x] A checklist for phones in `docs/m3-exit-check.md`: playback, background and screen lock, a broken video, voting on a small screen
+- [ ] Run the checklist on the deployed dev service with the real API key and real phones (`docs/m3-exit-check.md`, part 2: yours to tick)
 
 **Acceptance criteria**
 - 5 test users complete a voting phase on phones, with correct validation and no ability to vote on their own songs
