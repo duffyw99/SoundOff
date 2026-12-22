@@ -2,6 +2,7 @@
  * Round themes (FR-4.1 to FR-4.6): their shape, who may set them and when, and the automatic
  * fallback so that no round ever waits for a theme.
  */
+import { hashString } from './hash';
 import { normalizeShortText } from './text';
 import type { TextFailure } from './text';
 import type { ThemeStyle } from './league';
@@ -92,16 +93,6 @@ export function needsAutomaticTheme(round: { phase: RoundPhase; theme?: Theme | 
   return round.phase !== 'scheduled' && (!round.theme || round.theme.title.trim() === '');
 }
 
-/** A small, stable string hash (FNV-1a) so the same league and round always pick the same theme. */
-function hash(text: string): number {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) {
-    h ^= text.charCodeAt(i);
-    h = Math.imul(h, 0x01000193) >>> 0;
-  }
-  return h >>> 0;
-}
-
 /**
  * Chooses the preset for a round that opened with no theme. Presets already used in the league
  * are skipped (unless every preset has been used). The same inputs always give the same answer,
@@ -116,5 +107,5 @@ export function pickAutomaticTheme(
   const used = new Set([...usedTitles].map((t) => t.trim().toLowerCase()));
   const fresh = presets.filter((p) => !used.has(p.title.toLowerCase()));
   const pool = fresh.length > 0 ? fresh : presets;
-  return pool[hash(seed) % pool.length] as ThemePreset;
+  return pool[hashString(seed) % pool.length] as ThemePreset;
 }

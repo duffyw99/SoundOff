@@ -112,6 +112,7 @@ Each round moves through a state machine: **Scheduled → Submission → Voting 
 | FR-3.9 | **Advance** ends the running submission or voting phase now; what happens to later phases depends on the league's pacing (FR-3.2). **Extend** moves the running phase's deadline to a later instant (at most 14 days at a time) and moves everything after it (the rest of this round and every later round) by the same amount, so phase lengths are kept and rounds never overlap. Both are repeatable: a second identical click changes nothing. Each change bumps the round's version so two admins acting at once change a round once. | M |
 | FR-3.10 | Launching a league (an admin, once) lays out every round back to back from a start instant that is not in the past. A day is exactly 24 hours; times are shown in each person's local time zone. | M |
 | FR-3.11 | **Admin controls in the Rounds tab.** A round that is taking songs or voting offers "End … now" and "Extend deadline". Each opens a confirmation that spells out what will happen using the same rules as the server (`applyRoundAction`): in Steady pacing nothing else moves; in Dynamic pacing which later rounds move earlier, and to when; for an extension, which later rounds move later and to when. The new deadline starts one day later, must be later than the current one and at most 14 days on, and the confirm button stays disabled with the reason shown until it is valid. Confirming twice (double-click) sends one request; if the round has already moved on, the admin is told and the list reloads. | M |
+| FR-3.12 | **Voting ends when everyone has voted (Dynamic pacing).** In a league using Dynamic pacing, when every member who submitted a song has submitted a final ballot, voting ends at once and is treated like an admin ending it early (FR-3.2): later phases move earlier by the time saved. In Steady pacing voting always runs to its deadline. Members with no votable songs do not hold the round open. | M |
 | FR-3.5 | Players who miss the submission deadline cannot vote in that round, but can listen to the playlist. | M |
 | FR-3.6 | Accelerated pacing: voting opens early when the last active player submits, and the reveal happens early when the last vote is cast. Next round start time is unchanged. | L |
 | FR-3.7 | Speedy pacing: both transitions are immediate, and the next round opens immediately after the reveal. | L |
@@ -166,6 +167,7 @@ Each round moves through a state machine: **Scheduled → Submission → Voting 
 | FR-6.5 | If a video fails at playback (embedding disabled, removed, or region-blocked), the player skips to the next track, shows a notice, and offers an "Open on YouTube" link for that track. | M |
 | FR-6.6 | The player remembers the current track and position within the session. | S |
 | FR-6.7 | Optional host-only export of the round to a real YouTube playlist. | L |
+| FR-6.8 | The playlist order is stored on the round the first time it is needed while the round is in Voting, in one transaction, so two simultaneous first requests store one order. It is built by a seeded shuffle of the song IDs, never from submission order. It does not change afterwards. | M |
 
 ### 4.7 Voting and Ballots
 
@@ -175,11 +177,19 @@ Each round moves through a state machine: **Scheduled → Submission → Voting 
 | FR-7.2 | A player cannot vote on their own songs. Their own songs are visibly marked "yours" and have no vote controls. | M |
 | FR-7.3 | A per-song cap limits the points on any single track. If there are fewer votable songs than expected, the cap rises automatically: `cap = max(adminCap, ceil(pool / votableSongs))`, where `votableSongs` is the number of songs that voter is allowed to score. | M |
 | FR-7.4 | A player can leave a comment on each song. Comments are visible only to the song's submitter and others after the reveal, or anonymously during voting, according to the league setting. | M |
-| FR-7.5 | A ballot can be saved as a draft any number of times and submitted as final. A final ballot is editable until the voting deadline unless the league disallows it. | M |
-| FR-7.6 | At the voting deadline, a saved draft is automatically submitted as the final ballot. | M |
-| FR-7.7 | The ballot shows remaining points in each pool and warns if points are unspent. | M |
-| FR-7.8 | Default: missing the voting deadline or leaving points unspent has no scoring penalty. | M |
+| FR-7.5 | A ballot can be saved as a draft any number of times and then submitted as final. Submitting locks it: a final ballot cannot be changed or submitted again. | M |
+| FR-7.6 | At the voting deadline, a saved draft is automatically submitted as the final ballot, as it stands, with any unspent points simply not given. | M |
+| FR-7.7 | The ballot shows the points remaining in each pool. The submit button stays disabled until every point is spent, and next to it a helper line says how many up points and how many down points are still unspent. | M |
+| FR-7.8 | Default: missing the voting deadline has no scoring penalty. Points left unspent in a draft when voting closes are simply not given. | M |
 | FR-7.9 | Competitive Mode: a player who has not spent all required upvotes and downvotes forfeits all upvotes their own songs earned that round. Downvotes against them still count. | L |
+| FR-7.10 | Only a member who submitted at least one song in the round can vote (FR-3.5). Everyone else in the league can listen, and is told why there are no vote controls. | M |
+| FR-7.11 | From one voter a song receives up points or down points, never both. | M |
+| FR-7.12 | Ballots are private. No response contains another person's ballot, whoever asks and whatever the phase, until results exist. | M |
+| FR-7.13 | The down-vote cap follows the same auto-adjust rule as the upvote cap, using the down-vote pool: `max(perSongCap, ceil(downvotePool / votableSongs))`. Without downvotes it is zero. | M |
+| FR-7.14 | A ballot is checked in full, and every problem is reported: a song that is not the voter's to score, an unknown song, points in both directions, a song over its cap, a pool overspent, a comment that is too long. Submitting as final is also refused while any required point is unspent (FR-7.15). | M |
+
+| FR-7.15 | **Every point must be spent to submit.** All of the up pool and, when the league uses down points, all of the down pool. To make that always possible, the per-song caps are raised when the songs a voter may score could not otherwise hold both pools without a song getting points in both directions (FR-7.11). The exceptions: with exactly one votable song only the up pool is required, and with none nothing is required, so such a voter can submit an empty ballot. A draft may be saved with points unspent. | M |
+| FR-7.16 | A submitted ballot is locked. Neither the app nor the server accepts a change or a second submission. | M |
 
 ### 4.8 Scoring and Standings
 
@@ -192,6 +202,7 @@ Each round moves through a state machine: **Scheduled → Submission → Voting 
 | FR-8.5 | Tiebreakers, in order: total gross upvotes received, number of unique voters who awarded points, highest single-voter award. Further ties are shared ranks. | M |
 | FR-8.6 | The round winner is the submitter with the highest round score, using the same tiebreakers. | M |
 | FR-8.7 | The league champion is the leaderboard leader after the final round closes. | M |
+| FR-8.8 | **Absentees are disqualified from the ranking.** A member who submitted a song but has no final ballot once voting has closed and drafts have been finalized (FR-7.6) is an absentee. They still see their songs' scores and the reveal, but are left out of the standings for that round and have no rank. Anyone with a ballot is ranked, including one whose draft was finalized at the deadline with points unspent. A saved draft counts as a ballot only if it gives at least one point or comment; an empty one does not. A member with no votable songs is not an absentee. The votes an absentee's songs received still count for the voters who gave them. This is separate from Competitive Mode (FR-7.9). | M |
 
 ### 4.9 Reveal
 
@@ -431,7 +442,7 @@ Estimates assume one developer working part-time (roughly 8 to 10 hours per week
 ## 12. Open Questions
 
 1. Confirm the score percentage definition (FR-8.3).
-2. Should a final ballot remain editable until the deadline, or lock on submit? (Default in this document: editable.)
+2. ~~Should a final ballot remain editable until the deadline, or lock on submit?~~ Decided: it locks on submit, and every point must be spent first (FR-7.5, FR-7.15, FR-7.16).
 3. What is the default maximum song duration? (Proposed: 10 minutes.)
 4. Should the participation view show names of who has not yet submitted or voted, or counts only? (Default: names, with an admin option for counts only.)
 5. Is email reminder support wanted in v1, or is the copy-to-group-chat button enough to start?
