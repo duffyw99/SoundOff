@@ -1,6 +1,8 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fakePlayer } from '../../player/fake';
+import { setPlayerFactory } from '../../player/player';
 import {
   fakeServer,
   leagueFixture,
@@ -11,7 +13,11 @@ import {
   songFixture,
 } from '../../testing';
 
-afterEach(() => vi.unstubAllGlobals());
+beforeEach(() => setPlayerFactory(fakePlayer().factory));
+afterEach(() => {
+  setPlayerFactory();
+  vi.unstubAllGlobals();
+});
 
 const base = {
   'GET /api/me': () => meFixture(),
@@ -19,6 +25,13 @@ const base = {
   'GET /api/leagues/:id/requests': [],
   // The listening screen's playlist, which these tests do not look at.
   'GET /api/leagues/:id/rounds/:index/playlist': { phase: 'voting', tracks: [] },
+  'GET /api/leagues/:id/rounds/:index/ballot': {
+    phase: 'voting',
+    canVote: false,
+    reason: 'Not now.',
+    limits: null,
+    ballot: null,
+  },
 };
 const previewOf = (n: number, warnings: Array<{ code: string; message: string }> = []) => ({
   track: {
@@ -155,20 +168,33 @@ describe('round page', () => {
     expect(await screen.findByRole('heading', { name: 'Round not found' })).toBeInTheDocument();
   });
 
-  const others = (n: number) => songFixture(n, { mine: false });
   const own = (n: number) => songFixture(n, { mine: true });
 
-  it('during voting, lists every song with no names, and marks the player’s own', async () => {
-    songServer({ phase: 'voting', all: [others(1), own(2), others(3)] });
+  it('during voting, shows the playlist and the ballot, and no submission form', async () => {
+    const track = (n: number, mine: boolean) => ({
+      id: `s_${n}`,
+      trackId: `t${n}`,
+      url: `https://www.youtube.com/watch?v=t${n}`,
+      title: `Song ${n}`,
+      artist: `Artist ${n}`,
+      durationSeconds: 200,
+      thumbnailUrl: '',
+      mine,
+    });
+    fakeServer({
+      ...base,
+      'GET /api/leagues/:id/rounds': { launched: true, rounds: [liveRound(1, 'voting')] },
+      'GET /api/leagues/:id/rounds/:index/songs': () => ({ phase: 'voting', songs: [] }),
+      'GET /api/leagues/:id/rounds/:index/playlist': {
+        phase: 'voting',
+        tracks: [track(1, false), track(2, true), track(3, false)],
+      },
+    });
     renderApp('/leagues/l1/rounds/1');
-    expect(await screen.findByText('Song 1')).toBeInTheDocument();
-    expect(screen.getByText('Song 2')).toBeInTheDocument();
-    expect(screen.getByText('Song 3')).toBeInTheDocument();
-    expect(screen.getByText(/3 songs\./)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Listen' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Your ballot' })).toBeInTheDocument();
     expect(screen.getAllByText('Your pick')).toHaveLength(1);
-    expect(screen.getByText(/Nobody’s name is shown until the reveal/)).toBeInTheDocument();
     expect(screen.queryByText(/Picked by/)).not.toBeInTheDocument();
-    expect(screen.getByText(/Voting opens up in a coming update/)).toBeInTheDocument();
     expect(screen.queryByLabelText('YouTube link')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Swap song/ })).not.toBeInTheDocument();
   });
@@ -191,7 +217,7 @@ describe('round page', () => {
   it('offers another try when the songs cannot be loaded', async () => {
     fakeServer({
       ...base,
-      'GET /api/leagues/:id/rounds': { launched: true, rounds: [liveRound(1, 'voting')] },
+      'GET /api/leagues/:id/rounds': { launched: true, rounds: [liveRound(1, 'revealed')] },
       'GET /api/leagues/:id/rounds/:index/songs': () => reply(500, { error: 'Something broke.' }),
     });
     renderApp('/leagues/l1/rounds/1');

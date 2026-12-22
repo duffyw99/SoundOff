@@ -1,4 +1,6 @@
 import type {
+  BallotResponse,
+  BallotVotes,
   BlockedView,
   InviteInfo,
   JoinRequestResponse,
@@ -13,6 +15,7 @@ import type {
   PendingRequestView,
   PreviewResponse,
   RoundsResponse,
+  SaveBallotResponse,
   SubmitResponse,
 } from '@soundoff/shared';
 
@@ -117,6 +120,12 @@ export const api = {
     call<RoundSongsResponse>('GET', `${league(id)}/rounds/${index}/songs`),
   playlist: (id: string, index: number) =>
     call<PlaylistResponse>('GET', `${league(id)}/rounds/${index}/playlist`),
+  ballot: (id: string, index: number) =>
+    call<BallotResponse>('GET', `${league(id)}/rounds/${index}/ballot`),
+  saveBallot: (id: string, index: number, votes: BallotVotes) =>
+    call<SaveBallotResponse>('PUT', `${league(id)}/rounds/${index}/ballot`, { votes }),
+  submitBallot: (id: string, index: number, votes: BallotVotes) =>
+    call<SaveBallotResponse>('POST', `${league(id)}/rounds/${index}/ballot/submit`, { votes }),
   mySongs: (id: string, index: number) =>
     call<MySubmissionsResponse>('GET', `${league(id)}/rounds/${index}/submissions/mine`),
   previewSong: (id: string, index: number, link: string, replacing?: string) =>

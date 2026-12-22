@@ -28,14 +28,14 @@ const track = (n: number, over: Record<string, unknown> = {}) => ({
 function setup(
   options: {
     tracks?: ReturnType<typeof track>[];
-    phase?: 'voting' | 'revealed';
+    phase?: 'revealed';
     player?: ReturnType<typeof fakePlayer>;
     playlist?: unknown;
   } = {},
 ) {
   const player = options.player ?? fakePlayer();
   setPlayerFactory(player.factory);
-  const phase = options.phase ?? 'voting';
+  const phase = options.phase ?? 'revealed';
   const server = fakeServer({
     'GET /api/me': () => meFixture(),
     'GET /api/leagues/:id': leagueFixture({ launched: true, role: 'member' }),
@@ -68,6 +68,7 @@ const titles = () =>
     .getAllByRole('listitem')
     .map((li) => li.textContent ?? '');
 
+/** After the reveal the playlist is shown on its own; during voting it comes with the ballot. */
 describe('the listening screen', () => {
   it('shows the player and the songs in the order the server gave, with title, artist and length only', async () => {
     const { player } = setup({
@@ -291,24 +292,18 @@ describe('loading the playlist', () => {
     fakeServer({
       'GET /api/me': () => meFixture(),
       'GET /api/leagues/:id': leagueFixture({ launched: true, role: 'member' }),
-      'GET /api/leagues/:id/rounds': { launched: true, rounds: [liveRound(1, 'voting')] },
-      'GET /api/leagues/:id/rounds/:n/songs': { phase: 'voting', songs: [] },
+      'GET /api/leagues/:id/rounds': { launched: true, rounds: [liveRound(1, 'revealed')] },
+      'GET /api/leagues/:id/rounds/:n/songs': { phase: 'revealed', songs: [] },
       'GET /api/leagues/:id/rounds/:n/playlist': () =>
         fail
           ? reply(409, { error: 'The playlist opens when voting does.' })
-          : { phase: 'voting', tracks: [track(1)] },
+          : { phase: 'revealed', tracks: [track(1)] },
     });
     renderApp('/leagues/l1/rounds/1');
     expect(await screen.findByText('The playlist opens when voting does.')).toBeInTheDocument();
     fail = false;
     await user.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByRole('heading', { name: 'Listen' })).toBeInTheDocument();
-  });
-
-  it('is shown after the reveal too', async () => {
-    const { player } = setup({ phase: 'revealed' });
-    await ready(player);
-    expect(titles()).toHaveLength(3);
   });
 
   it('is not shown while songs are still being submitted', async () => {

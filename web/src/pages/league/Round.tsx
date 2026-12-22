@@ -10,6 +10,7 @@ import { useLeague } from './context';
 import { PHASE_LABEL, phaseNow } from './roundState';
 import { Listening } from './Listening';
 import { Submissions } from './Submissions';
+import { Voting } from './Voting';
 import { WinnerThemePrompt } from './WinnerThemePrompt';
 import type { RoundView } from '@soundoff/shared';
 
@@ -117,11 +118,14 @@ function RoundDetail({
       <Timeline round={round} phase={phase} now={now} />
 
       {phase === 'submission' && <Submissions leagueId={leagueId} roundIndex={round.index} />}
-      {(phase === 'voting' || phase === 'revealed') && (
-        <Listening leagueId={leagueId} roundIndex={round.index} />
+      {phase === 'voting' && (
+        <Voting leagueId={leagueId} roundIndex={round.index} onClosed={onChanged} />
       )}
-      {(phase === 'voting' || phase === 'revealed') && (
-        <AfterSubmissions leagueId={leagueId} round={round} phase={phase} />
+      {phase === 'revealed' && (
+        <>
+          <Listening leagueId={leagueId} roundIndex={round.index} />
+          <AfterSubmissions leagueId={leagueId} round={round} />
+        </>
       )}
     </div>
   );
@@ -164,22 +168,14 @@ function Timeline({
 }
 
 /**
- * Once submissions close, everyone in the league sees every song, with no names. Who picked what
- * shows only after the reveal. The server decides what each person may see; this just lists it.
- * Voting itself arrives in a later update.
+ * After the reveal, every song with who picked it. The server decides what each person may see;
+ * this just lists it. (During voting, the songs are shown by the voting screen.) Scores arrive in a
+ * later update.
  */
-function AfterSubmissions({
-  leagueId,
-  round,
-  phase,
-}: {
-  leagueId: string;
-  round: RoundView;
-  phase: 'voting' | 'revealed';
-}) {
+function AfterSubmissions({ leagueId, round }: { leagueId: string; round: RoundView }) {
   const songs = useAsync(
     () => api.roundSongs(leagueId, round.index),
-    `${leagueId}:${round.index}:${phase}:songs`,
+    `${leagueId}:${round.index}:songs`,
   );
   const list = songs.data?.songs ?? [];
   return (
@@ -195,10 +191,7 @@ function AfterSubmissions({
       {songs.data && list.length === 0 && <p>Nobody submitted a song in this round.</p>}
       {list.length > 0 && (
         <p className="row-meta">
-          {list.length} {list.length === 1 ? 'song' : 'songs'}.{' '}
-          {phase === 'voting'
-            ? 'Nobody’s name is shown until the reveal.'
-            : 'Here is who picked what.'}
+          {list.length} {list.length === 1 ? 'song' : 'songs'}. Here is who picked what.
         </p>
       )}
       <div className="stack">
@@ -214,11 +207,7 @@ function AfterSubmissions({
           </SongCard>
         ))}
       </div>
-      <p className="row-meta">
-        {phase === 'voting'
-          ? 'Voting opens up in a coming update.'
-          : 'Scores arrive in a coming update.'}
-      </p>
+      <p className="row-meta">Scores arrive in a coming update.</p>
     </section>
   );
 }

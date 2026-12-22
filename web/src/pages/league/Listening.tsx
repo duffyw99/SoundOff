@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { PlaylistTrack } from '@soundoff/shared';
 import { api } from '../../api';
 import { Button, Loading, Notice, Tag } from '../../components/ui';
@@ -55,19 +55,31 @@ export function Listening({ leagueId, roundIndex }: { leagueId: string; roundInd
   return <Deck leagueId={leagueId} roundIndex={roundIndex} tracks={playlist.data.tracks} />;
 }
 
+/** What the voting screen adds around the player and the list. */
+export interface DeckExtras {
+  /** Shown under the player controls, pinned with the player. */
+  dock?: ReactNode;
+  /** Shown under a song's row in the list. */
+  row?: (track: PlaylistTrack) => ReactNode;
+  /** Shown after the list. */
+  after?: ReactNode;
+}
+
 interface Skipped {
   trackId: string;
   code: number;
 }
 
-function Deck({
+export function Deck({
   leagueId,
   roundIndex,
   tracks,
+  extras = {},
 }: {
   leagueId: string;
   roundIndex: number;
   tracks: PlaylistTrack[];
+  extras?: DeckExtras;
 }) {
   // Where this person was, if they have been here this session.
   const [start] = useState(() => {
@@ -173,10 +185,10 @@ function Deck({
   return (
     <section className="listen" aria-labelledby="listen-heading">
       <h2 id="listen-heading">Listen</h2>
+      {/* With no player there is nothing to show, so no empty black box is left behind. */}
+      {status !== 'unavailable' && <div className="player-frame" ref={host} />}
+      {status === 'loading' && <Loading label="Loading the player…" />}
       <div className="player-dock">
-        {/* With no player there is nothing to show, so no empty black box is left behind. */}
-        {status !== 'unavailable' && <div className="player-frame" ref={host} />}
-        {status === 'loading' && <Loading label="Loading the player…" />}
         <p className="player-now" aria-live="polite">
           <span className="sr-only">Now playing: </span>
           {track.title} · {track.artist}
@@ -192,6 +204,7 @@ function Deck({
             Song {current + 1} of {tracks.length}
           </span>
         </div>
+        {extras.dock}
       </div>
 
       {status === 'unavailable' && (
@@ -233,9 +246,11 @@ function Deck({
                 <OpenOnYouTube track={t} />
               </p>
             )}
+            {extras.row?.(t)}
           </li>
         ))}
       </ol>
+      {extras.after}
     </section>
   );
 }
