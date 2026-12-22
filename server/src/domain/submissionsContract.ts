@@ -4,6 +4,7 @@ import type { EntryDoc } from './docs';
 import { paths } from './paths';
 import { submitBallot, saveBallot } from './ballots';
 import type { RoundDoc } from './docs';
+import { absentees, settleRound } from './settle';
 import { getPlaylist, submitSong, swapSong } from './submissions';
 import { clockTo } from './submissionsKit';
 import { launchedLeague, link } from './submissionsKit';
@@ -81,8 +82,8 @@ export function submissionsContract(makeDb: () => Db): void {
   });
 
   describe('playlists and ballots on a real database', () => {
-    async function votingWorld() {
-      const w = await launchedLeague({}, { db: makeDb() });
+    async function votingWorld(settings: Record<string, unknown> = {}) {
+      const w = await launchedLeague(settings, { db: makeDb() });
       const picks = [
         [w.owner.id, 'aaaaaaaaaa1'],
         [w.sam.userId, 'bbbbbbbbbb2'],
@@ -127,6 +128,43 @@ export function submissionsContract(makeDb: () => Db): void {
       // What is stored is exactly what the one successful submission sent.
       const winner = submitted[0] as PromiseFulfilledResult<{ ballot: { votes: unknown } }>;
       expect(ballot?.votes).toEqual(winner.value.ballot.votes);
+    });
+
+    it('moves the later rounds earlier once when the last ballots arrive together (Dynamic)', async () => {
+      const w = await votingWorld({ pacing: 'dynamic' });
+      const people = [w.owner.id, w.sam.userId, w.pat.userId];
+      // Everyone but the last has already voted; the last two submit at the same moment.
+      const cast = async (id: string) => {
+        const tracks = (await getPlaylist(w.h.ctx, id, w.league.id, '1')).tracks;
+        const [x, y] = tracks.filter((t) => !t.mine).map((t) => t.id) as [string, string];
+        return submitBallot(w.h.ctx, id, w.league.id, '1', {
+          votes: { [x]: { up: 5 }, [y]: { up: 5 } },
+        });
+      };
+      await cast(people[0] as string);
+      const roundOf = (n: number) => w.h.ctx.db.get<RoundDoc>(paths.round(w.league.id, n));
+      const before = { first: await roundOf(1), second: await roundOf(2) };
+      await Promise.all([cast(people[1] as string), cast(people[2] as string)]);
+      const after = { first: await roundOf(1), second: await roundOf(2) };
+      // Voting ended now, and the next round moved earlier by exactly the time saved, not twice.
+      expect(after.first?.votingClosesAt).toBe(w.h.ctx.now().toISOString());
+      const saved = Date.parse(before.first?.votingClosesAt as string) - w.h.ctx.now().getTime();
+      expect(saved).toBeGreaterThan(0);
+      expect(
+        Date.parse(before.second?.submissionOpensAt as string) -
+          Date.parse(after.second?.submissionOpensAt as string),
+      ).toBe(saved);
+      expect(await absentees(w.h.ctx, w.league.id, 1)).toEqual([]);
+    });
+
+    it('finalizes each draft once when several people settle the round at the same moment', async () => {
+      const w = await votingWorld();
+      const tracks = (await getPlaylist(w.h.ctx, w.sam.userId, w.league.id, '1')).tracks;
+      const [x] = tracks.filter((t) => !t.mine).map((t) => t.id) as [string];
+      await saveBallot(w.h.ctx, w.sam.userId, w.league.id, '1', { votes: { [x]: { up: 2 } } });
+      clockTo(w, 8);
+      const counts = await Promise.all([1, 2, 3].map(() => settleRound(w.h.ctx, w.league.id, 1)));
+      expect(counts.reduce((a, b) => a + b, 0)).toBe(1);
     });
   });
 }

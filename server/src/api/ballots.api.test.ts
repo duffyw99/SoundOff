@@ -1,15 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { FAKE_VIDEOS } from '../music/fake';
+import { paths } from '../domain/paths';
 import { DAY } from '../domain/testkit';
-import { makeApi, ownerWithLeague, visitor } from './testkit';
+import { makeApi, ownerWithLeague, visitor, type Browser } from './testkit';
 
 const watch = (id: string) => `https://www.youtube.com/watch?v=${id}`;
 
 /** The owner, Sam and Pat each submit a song; Kim submits nothing. Voting is open. */
-async function votingRound() {
+async function votingRound(settings: Record<string, unknown> = {}) {
   const api = makeApi();
   const base = await ownerWithLeague(api);
   const { leagueId, owner } = base;
+  if (Object.keys(settings).length > 0) {
+    await owner.patch(`/api/leagues/${leagueId}`, { settings });
+  }
   const people: Record<string, Awaited<ReturnType<typeof visitor>>> = {};
   for (const name of ['Sam', 'Pat', 'Kim']) {
     const v = await visitor(api, base.inviteToken, name);
@@ -40,6 +44,7 @@ async function votingRound() {
     url,
     owner,
     sam: people.Sam!.browser,
+    pat: people.Pat!.browser,
     kim: people.Kim!.browser,
     a,
     b,
@@ -105,5 +110,42 @@ describe('ballot routes', () => {
   it('rejects a body that is not an object', async () => {
     const r = await votingRound();
     expect((await r.sam.put(`${r.url}/ballot`, [1, 2])).status).toBe(400);
+  });
+});
+
+describe('when voting ends', () => {
+  it('an admin ending voting early finalizes the drafts', async () => {
+    const r = await votingRound();
+    await r.sam.put(`${r.url}/ballot`, { votes: { [r.a]: { up: 3 } } });
+    const ended = await r.owner.post(`${r.url}/advance`, { from: 'voting' });
+    expect(ended.status).toBe(200);
+    // Finalized by the admin's action itself, before anyone has read anything.
+    const leagueId = r.url.split('/')[3] as string;
+    const sams = [...(await r.api.h.ctx.db.list(paths.ballots(leagueId, 1)))];
+    expect(sams.map((b) => (b.data as { status: string }).status)).toEqual(['final']);
+    const view = await r.sam.get(`${r.url}/ballot`);
+    expect(view.body.phase).toBe('revealed');
+    expect(view.body.ballot).toMatchObject({ status: 'final', votes: { [r.a]: { up: 3 } } });
+  });
+
+  it('the last ballot ends voting at once in Dynamic pacing, and says so', async () => {
+    const r = await votingRound({ pacing: 'dynamic' });
+    const cast = async (who: Browser) => {
+      const tracks = (await who.get(`${r.url}/playlist`)).body.tracks as {
+        id: string;
+        mine: boolean;
+      }[];
+      const [x, y] = tracks.filter((t) => !t.mine).map((t) => t.id) as [string, string];
+      return who.post(`${r.url}/ballot/submit`, { votes: { [x]: { up: 5 }, [y]: { up: 5 } } });
+    };
+    expect((await cast(r.sam)).body.votingClosed).toBeUndefined();
+    expect((await cast(r.owner)).body.votingClosed).toBeUndefined();
+    expect((await r.sam.get(`${r.url}/ballot`)).body.phase).toBe('voting');
+    const last = await cast(r.pat);
+    expect(last.status).toBe(200);
+    expect(last.body.votingClosed).toBe(true);
+    expect((await r.sam.get(`${r.url}/ballot`)).body.phase).toBe('revealed');
+    // Voting is over, so nothing more can be changed.
+    expect((await r.sam.put(`${r.url}/ballot`, { votes: {} })).status).toBe(409);
   });
 });
