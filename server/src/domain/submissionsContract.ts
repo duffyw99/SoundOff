@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import type { Db } from '../db/db';
 import type { EntryDoc } from './docs';
 import { paths } from './paths';
-import { submitSong, swapSong } from './submissions';
+import { submitBallot, saveBallot } from './ballots';
+import type { RoundDoc } from './docs';
+import { getPlaylist, submitSong, swapSong } from './submissions';
+import { clockTo } from './submissionsKit';
 import { launchedLeague, link } from './submissionsKit';
 
 /**
@@ -74,6 +77,56 @@ export function submissionsContract(makeDb: () => Db): void {
         ),
       );
       expect(held.filter((c) => c !== undefined)).toHaveLength(1);
+    });
+  });
+
+  describe('playlists and ballots on a real database', () => {
+    async function votingWorld() {
+      const w = await launchedLeague({}, { db: makeDb() });
+      const picks = [
+        [w.owner.id, 'aaaaaaaaaa1'],
+        [w.sam.userId, 'bbbbbbbbbb2'],
+        [w.pat.userId, 'cccccccccc3'],
+      ] as const;
+      for (const [id, video] of picks) {
+        await submitSong(w.h.ctx, id, w.league.id, '1', { link: link(video) });
+      }
+      clockTo(w, 4);
+      return w;
+    }
+
+    it('stores one playlist order when everyone asks for it at the same moment', async () => {
+      const w = await votingWorld();
+      const people = [w.owner.id, w.sam.userId, w.pat.userId];
+      const results = await Promise.all(
+        [...people, ...people].map((id) => getPlaylist(w.h.ctx, id, w.league.id, '1')),
+      );
+      const orders = results.map((r) => r.tracks.map((t) => t.id));
+      for (const o of orders) expect(o).toEqual(orders[0]);
+      const stored = await w.h.ctx.db.get<RoundDoc>(paths.round(w.league.id, 1));
+      expect(stored?.playlistOrder).toEqual(orders[0]);
+    });
+
+    it('locks a ballot even when it is submitted twice at the same moment', async () => {
+      const w = await votingWorld();
+      const tracks = (await getPlaylist(w.h.ctx, w.sam.userId, w.league.id, '1')).tracks;
+      const [a, b] = tracks.filter((t) => !t.mine).map((t) => t.id) as [string, string];
+      const votes = (first: number) => ({ votes: { [a]: { up: first }, [b]: { up: 10 - first } } });
+      const results = await Promise.allSettled([
+        submitBallot(w.h.ctx, w.sam.userId, w.league.id, '1', votes(5)),
+        submitBallot(w.h.ctx, w.sam.userId, w.league.id, '1', votes(4)),
+        saveBallot(w.h.ctx, w.sam.userId, w.league.id, '1', votes(3)),
+      ]);
+      const submitted = results.slice(0, 2).filter((r) => r.status === 'fulfilled');
+      expect(submitted).toHaveLength(1);
+      const ballot = await w.h.ctx.db.get<{
+        status: string;
+        votes: Record<string, { up: number }>;
+      }>(paths.ballot(w.league.id, 1, w.sam.userId));
+      expect(ballot?.status).toBe('final');
+      // What is stored is exactly what the one successful submission sent.
+      const winner = submitted[0] as PromiseFulfilledResult<{ ballot: { votes: unknown } }>;
+      expect(ballot?.votes).toEqual(winner.value.ballot.votes);
     });
   });
 }

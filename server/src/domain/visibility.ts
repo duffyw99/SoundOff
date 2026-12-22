@@ -23,6 +23,11 @@ export interface VisibilityInput {
   entries: readonly EntryDoc[];
   /** Display names by user ID. Only read once the round is revealed. */
   names: ReadonlyMap<string, string>;
+  /**
+   * The round's stored playlist order, song IDs (FR-6.8). When given, voting and revealed rounds
+   * list songs in it, the same for everyone; otherwise each viewer gets their own stable shuffle.
+   */
+  playlistOrder?: readonly string[] | undefined;
 }
 
 const FORMER_MEMBER = 'Former member';
@@ -43,7 +48,7 @@ function build(song: SubmissionDoc, mine: boolean, comment: string | null): Song
 }
 
 export function visibleSongs(input: VisibilityInput): SongView[] {
-  const { phase, requesterId, commentVisibility, entries, names } = input;
+  const { phase, requesterId, commentVisibility, entries, names, playlistOrder } = input;
   const all = entries.flatMap((e) => e.submissions);
   const views: SongView[] = [];
 
@@ -68,7 +73,29 @@ export function visibleSongs(input: VisibilityInput): SongView[] {
     }
   }
 
+  if (playlistOrder && (phase === 'voting' || phase === 'revealed')) {
+    return inPlaylistOrder(views, playlistOrder, requesterId);
+  }
   return shuffled(views, requesterId);
+}
+
+/** The stored order. A song missing from it (which should not happen) goes last, in the viewer's shuffle. */
+function inPlaylistOrder(
+  views: SongView[],
+  order: readonly string[],
+  requesterId: string,
+): SongView[] {
+  const position = new Map(order.map((id, i) => [id, i]));
+  const known = views
+    .filter((v) => position.has(v.id))
+    .sort((a, b) => (position.get(a.id) as number) - (position.get(b.id) as number));
+  return [
+    ...known,
+    ...shuffled(
+      views.filter((v) => !position.has(v.id)),
+      requesterId,
+    ),
+  ];
 }
 
 /**

@@ -141,7 +141,7 @@ Each round moves through a state machine: **Scheduled → Submission → Voting 
 | FR-5.5 | A soft warning appears when a normalized title or artist matches another submission in the round. The player can continue. | S |
 | FR-5.18 | A warning that another song in the round has the same artist is shown in red, so it is not missed. It is still only a warning. | M |
 | FR-5.19 | From the moment submissions close, the round page lists every song in the round for every member, in no meaningful order and with no names. The member's own pick is marked "Your pick". After the reveal the list says who picked each song. The server decides what each person may see; this screen only lists it. | M |
-| FR-5.20 | **Shuffled order.** Songs are listed in a shuffled order that is different for each person but the same every time that person looks, so a reload does not move anything. The order never follows who submitted a song or when. | M |
+| FR-5.20 | **Shuffled order.** Songs are listed in a shuffled order that is different for each person but the same every time that person looks, so a reload does not move anything. The order never follows who submitted a song or when. From voting on, the one playlist order of FR-6.8 replaces it. | M |
 | FR-5.6 | An editable "artist" field defaults from the channel name (with " - Topic" and "VEVO" cleaned). It is used for duplicate-artist warnings. | S |
 | FR-5.7 | A player can add an optional comment, and can swap the song or edit the comment until the submission deadline. | M |
 | FR-5.8 | Submissions and their submitters are never visible to other players before the reveal. A player sees only their own submissions. | M |

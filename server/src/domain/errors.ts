@@ -20,10 +20,13 @@ export const HTTP_STATUS: Record<DomainErrorCode, number> = {
 /** An expected failure with a message that is safe to show to the person who caused it. */
 export class DomainError extends Error {
   readonly code: DomainErrorCode;
+  /** Extra structured information that is safe to send with the message (for example, a list of problems). */
+  readonly details: Record<string, unknown> | undefined;
 
-  constructor(code: DomainErrorCode, message: string) {
+  constructor(code: DomainErrorCode, message: string, details?: Record<string, unknown>) {
     super(message);
     this.name = 'DomainError';
     this.code = code;
+    this.details = details;
   }
 }

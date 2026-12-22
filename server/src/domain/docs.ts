@@ -1,4 +1,5 @@
 import type {
+  BallotVotes,
   JoinRequestStatus,
   LeagueRole,
   LeagueSettings,
@@ -60,6 +61,11 @@ export type RoundDoc = {
   themeSetBy?: ThemeSetBy;
   /** Set when the round is revealed (Milestone 4); King of the Hill reads it. */
   winnerUserId?: string;
+  /**
+   * The playlist order: song IDs, shuffled once when voting first needed it (FR-6.8). It lists
+   * songs by ID only and says nothing about who submitted them.
+   */
+  playlistOrder?: string[];
 };
 
 /** One song a player submitted for a round. */
@@ -89,3 +95,11 @@ export type EntryDoc = { submissions: SubmissionDoc[] };
  * document, so only one succeeds.
  */
 export type ClaimDoc = { holders: { submissionId: string; userId: string }[] };
+
+/** One member's ballot for one round, at `ballots/{userId}`. Only its owner ever reads it (FR-7.12). */
+export type BallotDoc = {
+  status: 'draft' | 'final';
+  votes: BallotVotes;
+  updatedAt: string;
+  finalizedAt: string | null;
+};

@@ -11,6 +11,7 @@ import type { InviteDoc, LeagueDoc, MemberDoc, MembershipDoc } from './docs';
 import { DomainError } from './errors';
 import { assertLeagueId, requireAdmin, requireMember } from './access';
 import { paths } from './paths';
+import { deleteRoundBallots } from './ballots';
 import { deleteRoundSongs } from './submissions';
 import type { SignedInUser } from './users';
 
@@ -201,6 +202,7 @@ export async function deleteLeague(
   const rounds = await ctx.db.list(paths.rounds(leagueId));
   for (const { id } of rounds) {
     const index = Number(id);
+    await deleteRoundBallots(ctx, leagueId, index);
     await deleteRoundSongs(ctx, leagueId, index);
     await ctx.db.delete(paths.round(leagueId, index));
   }

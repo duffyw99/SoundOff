@@ -33,6 +33,10 @@ export const paths = {
   claim: (leagueId: string, index: number, key: string) =>
     `leagues/${leagueId}/rounds/${index}/claims/${key}`,
   claims: (leagueId: string, index: number) => `leagues/${leagueId}/rounds/${index}/claims`,
+  /** leagues/{leagueId}/rounds/{index}/ballots/{userId}: one member's ballot, private to them */
+  ballots: (leagueId: string, index: number) => `leagues/${leagueId}/rounds/${index}/ballots`,
+  ballot: (leagueId: string, index: number, userId: string) =>
+    `leagues/${leagueId}/rounds/${index}/ballots/${userId}`,
   joinRequests: (leagueId: string) => `leagues/${leagueId}/joinRequests`,
   joinRequest: (leagueId: string, userId: string) => `leagues/${leagueId}/joinRequests/${userId}`,
 };

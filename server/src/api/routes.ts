@@ -22,8 +22,10 @@ import {
   updateLeague,
 } from '../domain/leagues';
 import { buildMe, canCreateLeagues } from '../domain/me';
+import { getBallot, saveBallot, submitBallot } from '../domain/ballots';
 import {
   editSong,
+  getPlaylist,
   listMySubmissions,
   listRoundSongs,
   previewSong,
@@ -74,7 +76,7 @@ export const apiRoutes: FastifyPluginAsync<ApiOptions> = async (app: FastifyInst
 
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof DomainError) {
-      return reply.code(HTTP_STATUS[error.code]).send({ error: error.message });
+      return reply.code(HTTP_STATUS[error.code]).send({ error: error.message, ...error.details });
     }
     const status = (error as { statusCode?: number }).statusCode;
     if (status === 429)
@@ -338,6 +340,36 @@ export const apiRoutes: FastifyPluginAsync<ApiOptions> = async (app: FastifyInst
         request.params.leagueId ?? '',
         request.params.index ?? '',
       ),
+    );
+
+    secured.get<{ Params: Params }>('/leagues/:leagueId/rounds/:index/playlist', async (request) =>
+      getPlaylist(ctx, user(request).id, request.params.leagueId ?? '', request.params.index ?? ''),
+    );
+
+    secured.get<{ Params: Params }>('/leagues/:leagueId/rounds/:index/ballot', async (request) =>
+      getBallot(ctx, user(request).id, request.params.leagueId ?? '', request.params.index ?? ''),
+    );
+
+    secured.put<{ Params: Params }>('/leagues/:leagueId/rounds/:index/ballot', async (request) =>
+      saveBallot(
+        ctx,
+        user(request).id,
+        request.params.leagueId ?? '',
+        request.params.index ?? '',
+        bodyOf(request),
+      ),
+    );
+
+    secured.post<{ Params: Params }>(
+      '/leagues/:leagueId/rounds/:index/ballot/submit',
+      async (request) =>
+        submitBallot(
+          ctx,
+          user(request).id,
+          request.params.leagueId ?? '',
+          request.params.index ?? '',
+          bodyOf(request),
+        ),
     );
 
     secured.get<{ Params: Params }>(

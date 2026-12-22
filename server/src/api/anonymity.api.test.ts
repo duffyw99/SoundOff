@@ -53,11 +53,15 @@ async function readEverything(w: World, who: Person) {
   const songs = await who.browser.get(`${w.url}/songs`);
   const mine = await who.browser.get(`${w.url}/submissions/mine`);
   const rounds = await who.browser.get(`/api/leagues/${w.leagueId}/rounds`);
+  const playlist = await who.browser.get(`${w.url}/playlist`);
+  const ballot = await who.browser.get(`${w.url}/ballot`);
   return {
     songs,
     mine,
     rounds,
-    text: [songs, mine, rounds].map((r) => JSON.stringify(r.body)).join('\n'),
+    playlist,
+    ballot,
+    text: [songs, mine, rounds, playlist, ballot].map((r) => JSON.stringify(r.body)).join('\n'),
   };
 }
 
@@ -94,7 +98,7 @@ describe.each(['anonymous', 'hidden'] as const)(
       const w = await world(commentVisibility);
       for (const step of [0, DAY + 3_600_000, 3 * DAY, 4 * DAY]) {
         w.api.h.advance(step);
-        for (const route of ['songs', 'submissions/mine']) {
+        for (const route of ['songs', 'submissions/mine', 'playlist', 'ballot']) {
           expect((await w.pending.browser.get(`${w.url}/${route}`)).status).toBe(404);
           expect((await w.signedOut.get(`${w.url}/${route}`)).status).toBe(401);
         }
@@ -155,6 +159,18 @@ describe.each(['anonymous', 'hidden'] as const)(
         expect(r.text).not.toMatch(/submitter|userId/i);
       }
 
+      // The playlist is one order for everyone, and names nobody.
+      const order = (p: Person) =>
+        outputs.get(p.name)!.playlist.body.tracks.map((t: { trackId: string }) => t.trackId);
+      for (const p of everyone(w)) expect(order(p)).toEqual(order(w.member));
+      expect(order(w.member).slice().sort()).toEqual([PAT_SONG.id, SAM_SONG.id].sort());
+      // Songs come in that same order, for every viewer.
+      for (const p of everyone(w)) {
+        expect(
+          outputs.get(p.name)!.songs.body.songs.map((s: { trackId: string }) => s.trackId),
+        ).toEqual(order(w.member));
+      }
+
       // Whoever submitted nothing sees the same thing, whether they are an admin, the owner or neither.
       // (Each person gets their own shuffle, so compare the songs without regard to order.)
       const byId = (body: { songs: { id: string }[] }) => ({
@@ -185,6 +201,37 @@ describe.each(['anonymous', 'hidden'] as const)(
         expect(text(w.admin)).toEqual([null, null]);
         expect(JSON.stringify(outputs.get(w.sam.name)!.songs.body)).toContain(SAM_NOTE);
         expect(JSON.stringify(outputs.get(w.sam.name)!.songs.body)).not.toContain(PAT_NOTE);
+      }
+    });
+
+    it('keeps every ballot private to the person who cast it, in every phase', async () => {
+      const w = await playRound();
+      w.api.h.advance(3 * DAY);
+      const tracks = (await w.sam.browser.get(`${w.url}/playlist`)).body.tracks;
+      const theirs = tracks.find((t: { mine: boolean }) => !t.mine).id as string;
+      const SECRET = 'ballot-note-sam-0003';
+
+      // Sam is one of two submitters, so one song to score: every point goes on it.
+      const saved = await w.sam.browser.put(`${w.url}/ballot`, {
+        votes: { [theirs]: { up: 4, comment: SECRET } },
+      });
+      expect(saved.status).toBe(200);
+      const done = await w.sam.browser.post(`${w.url}/ballot/submit`, {
+        votes: { [theirs]: { up: 10, comment: SECRET } },
+      });
+      expect(done.status).toBe(200);
+
+      for (const step of [0, 4 * DAY]) {
+        w.api.h.advance(step);
+        for (const p of [w.owner, w.admin, w.member, w.pat]) {
+          const r = await p.browser.get(`${w.url}/ballot`);
+          expect(r.status).toBe(200);
+          expect(r.body.ballot).toBeNull();
+          expect(JSON.stringify(r.body)).not.toContain(SECRET);
+          expect(JSON.stringify(await readEverything(w, p))).not.toContain(SECRET);
+        }
+        const mine = await w.sam.browser.get(`${w.url}/ballot`);
+        expect(JSON.stringify(mine.body)).toContain(SECRET);
       }
     });
 
