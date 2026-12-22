@@ -15,7 +15,7 @@ ending submissions, then the playlist and ballots. It checks that:
 - the server refuses a vote on your own song, a song over its cap, an overspent pool, down points in
   a league that does not use them, points in both directions, an unknown song, and a final ballot
   with points left unspent;
-- the submit button stays greyed out until every point is spent, asks before locking, and a
+- the submit button stays greyed out until every point is spent (or no song can take more), asks before locking, and a
   submitted ballot cannot be changed or submitted again;
 - no response during voting carries anyone else's id or name, and nobody can read anyone else's ballot;
 - in Dynamic pacing the fifth ballot ends voting.
@@ -84,7 +84,7 @@ The automated tests cover the skip-and-notice behaviour with a pretend player. T
 - [ ] "Up points left" and "Down points left" update with every tap and stay visible while you scroll.
 - [ ] Give one song the most points allowed. + stops working at that limit. Spend the whole pool: + stops working everywhere else.
 - [ ] Give a song down points with −. Tapping + takes them back before it gives up points (a song never has both).
-- [ ] **Submit ballot** is greyed out while any points are unspent, and the text beside it says how many up and down points are still to spend. It turns on when everything is spent.
+- [ ] **Submit ballot** is greyed out while any points are unspent, and the text beside it says how many up and down points are still to spend. It turns on when everything is spent, or when every song is full (at its cap, holding points the other way, or yours) and the text says how many points are left over.
 - [ ] Add a comment to two songs. Reload the page: the points and comments are still there (your draft was saved by itself).
 - [ ] Press Submit ballot. It asks "Lock in your ballot?" first. "Keep editing" goes back; "Lock in ballot" locks it.
 - [ ] After locking, the + and − buttons are gone, your points and comments are shown as plain text, and reloading keeps it that way.

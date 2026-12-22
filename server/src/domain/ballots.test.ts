@@ -144,7 +144,7 @@ describe('reading a ballot', () => {
     open(w);
     const r = await ballot(w, w.sam.userId);
     expect(r).toMatchObject({ phase: 'voting', canVote: true, reason: null, ballot: null });
-    expect(r.limits).toMatchObject({ votable: 2, upPool: 10, upCap: 5, requiredUp: 10 });
+    expect(r.limits).toMatchObject({ votable: 2, upPool: 10, upCap: 5 });
   });
 
   it('tells a member who submitted nothing why they cannot vote', async () => {
@@ -297,18 +297,27 @@ describe('submitting a ballot', () => {
     expect(stored?.votes[a as string]?.comment).toBeNull();
   });
 
-  it('asks every point spent on both pools when the league uses down points', async () => {
+  it('accepts a ballot once no song can take more points, even with points left', async () => {
+    // Pool 10, cap 5, 4 down points, two songs to score: the league's caps are not raised.
     const { w } = await votingWorld({ downvotesEnabled: true, downvotePool: 4, perSongCap: 5 });
     open(w);
     const [a, b] = await othersOf(w, w.sam.userId);
     const limits = (await ballot(w, w.sam.userId)).limits;
-    // Two songs to score: ten up points on one, four down points on the other.
-    expect(limits).toMatchObject({ votable: 2, requiredUp: 10, requiredDown: 4 });
-    expect(limits?.upCap).toBeGreaterThanOrEqual(10);
+    expect(limits).toMatchObject({ votable: 2, upCap: 5, downCap: 5 });
+    // Both songs at the up cap: the 4 down points have nowhere to go.
     const ok = await submit(w, w.sam.userId, {
-      votes: { [a as string]: { up: 10 }, [b as string]: { down: 4 } },
+      votes: { [a as string]: { up: 5 }, [b as string]: { up: 5 } },
     });
-    expect(ok).toMatchObject({ unspentUp: 0, unspentDown: 0 });
+    expect(ok).toMatchObject({ unspentUp: 0, unspentDown: 4 });
+  });
+
+  it('still refuses to submit while a song could take more', async () => {
+    const { w } = await votingWorld({ downvotesEnabled: true, downvotePool: 4, perSongCap: 5 });
+    open(w);
+    const [a, b] = await othersOf(w, w.sam.userId);
+    await expect(
+      submit(w, w.sam.userId, { votes: { [a as string]: { up: 5 }, [b as string]: { up: 4 } } }),
+    ).rejects.toMatchObject({ code: 'invalid' });
   });
 });
 
