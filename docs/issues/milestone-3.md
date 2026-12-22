@@ -110,9 +110,9 @@ Ready to turn into GitHub issues with `python3 scripts/create-issues.py docs/iss
 **Refs:** FR-7.1 to FR-7.8, FR-7.10 to FR-7.16
 
 **Tasks**
-- [ ] Per-song + and − controls, remaining points in each pool, own songs marked "yours" with no controls
-- [ ] Comments and draft saving; the submit button disabled until every point is spent, with helper text and a count of unspent up and down points; submitting asks for confirmation because it locks the ballot; a locked ballot is shown read-only
-- [ ] A member who did not submit sees why they cannot vote
+- [x] Per-song + and − controls, remaining points in each pool, own songs marked "yours" with no controls
+- [x] Comments and draft saving; the submit button disabled until every point is spent, with helper text and a count of unspent up and down points; submitting asks for confirmation because it locks the ballot; a locked ballot is shown read-only
+- [x] A member who did not submit sees why they cannot vote
 
 **Acceptance criteria**
 - Every control is reachable by touch and keyboard, and the screen never allows what the server would refuse

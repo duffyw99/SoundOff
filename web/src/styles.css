@@ -542,3 +542,47 @@ details.fold summary {
     position: static;
   }
 }
+
+/* ---- the ballot ---- */
+.ballot-left {
+  margin: 0.25rem 0 0;
+  font-weight: 600;
+}
+.vote {
+  padding: 0 0.5rem 0.5rem;
+}
+.vote-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0.25rem 0;
+}
+.vote-row button {
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 1.3rem;
+  line-height: 1;
+}
+.vote-value {
+  min-width: 3ch;
+  text-align: center;
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+.vote-comment summary {
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+.vote-comment textarea {
+  width: 100%;
+}
+.ballot-bar {
+  border-top: 2px solid var(--text);
+  margin-top: 1.2rem;
+  padding-top: 0.8rem;
+}
+.ballot-helper {
+  font-weight: 600;
+}
