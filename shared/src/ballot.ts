@@ -56,49 +56,69 @@ export interface VoterLimits {
   upCap: number;
   /** The most down points one song may get; zero when downvotes are off. */
   downCap: number;
-  /** Up points that must be spent before the ballot can be submitted (FR-7.15). */
-  requiredUp: number;
-  /** Down points that must be spent before the ballot can be submitted. */
-  requiredDown: number;
 }
 
-/** The fewest songs that can hold `points` when one song takes at most `cap`. */
-const songsNeeded = (points: number, cap: number): number =>
-  points === 0 ? 0 : cap === 0 ? Infinity : Math.ceil(points / cap);
-
 /**
- * Every point has to be spent before a ballot is submitted, and a song takes up points or down
- * points but not both. So the songs that hold the up points and the songs that hold the down
- * points must fit among the votable songs without overlapping. When the caps would make that
- * impossible they are raised, up first, until it works (FR-7.15).
- *
- * With a single votable song the down pool cannot also be spent, so only the up pool is required.
- * With none, nothing is required: such a voter can submit an empty ballot and is not waited on.
+ * What one voter may give: the pools, and the most one song can take after the automatic raise
+ * (FR-7.3, FR-7.13). The caps are the league's own: they are never raised to make it possible to
+ * spend everything (FR-7.15).
  */
 export function voterLimits(settings: BallotSettings, votable: number): VoterLimits {
   const downPool = settings.downvotesEnabled ? settings.downvotePool : 0;
   const upPool = settings.upvotePool;
-  if (votable < 1) {
-    return { votable: 0, upPool, downPool, upCap: 0, downCap: 0, requiredUp: 0, requiredDown: 0 };
-  }
-  let upCap = effectiveCap(settings.perSongCap, upPool, votable);
-  let downCap = downPool > 0 ? effectiveCap(settings.perSongCap, downPool, votable) : 0;
-  const both = upPool > 0 && downPool > 0;
-  if (both && votable >= 2) {
-    while (songsNeeded(upPool, upCap) + songsNeeded(downPool, downCap) > votable) {
-      if (upCap < upPool) upCap++;
-      else if (downCap < downPool) downCap++;
-      else break;
-    }
-  }
+  if (votable < 1) return { votable: 0, upPool, downPool, upCap: 0, downCap: 0 };
   return {
     votable,
     upPool,
     downPool,
-    upCap,
-    downCap,
-    requiredUp: upPool,
-    requiredDown: both && votable < 2 ? 0 : downPool,
+    upCap: effectiveCap(settings.perSongCap, upPool, votable),
+    downCap: downPool > 0 ? effectiveCap(settings.perSongCap, downPool, votable) : 0,
+  };
+}
+
+/**
+ * Where a ballot stands: what is spent, what is left, and whether any song could still take more
+ * points. A song takes up points or down points, never both, and no more than its cap, so with few
+ * songs a voter can reach a point where every song is full for one reason or another and some
+ * points simply cannot be given. That counts as finished (FR-7.15).
+ */
+export function ballotProgress(
+  votes: BallotVotes,
+  songs: readonly BallotSong[],
+  limits: VoterLimits,
+): {
+  spentUp: number;
+  spentDown: number;
+  unspentUp: number;
+  unspentDown: number;
+  canGiveMore: boolean;
+} {
+  let spentUp = 0;
+  let spentDown = 0;
+  for (const v of Object.values(votes)) {
+    spentUp += v.up;
+    spentDown += v.down;
+  }
+  const upLeft = limits.upPool - spentUp;
+  const downLeft = limits.downPool - spentDown;
+  let canGiveMore = false;
+  for (const song of songs) {
+    if (song.mine) continue; // not theirs to score
+    const entry = votes[song.id] ?? { up: 0, down: 0, comment: null };
+    const roomUp = entry.down === 0 && entry.up < limits.upCap && upLeft > 0;
+    const roomDown =
+      limits.downPool > 0 && entry.up === 0 && entry.down < limits.downCap && downLeft > 0;
+    if (roomUp || roomDown) {
+      canGiveMore = true;
+      break;
+    }
+  }
+  return {
+    spentUp,
+    spentDown,
+    unspentUp: Math.max(0, upLeft),
+    unspentDown: Math.max(0, downLeft),
+    canGiveMore,
   };
 }
 
@@ -258,12 +278,15 @@ export function checkBallot(
   }
 
   if (mode === 'final' && problems.length === 0) {
-    const missingUp = limits.requiredUp - spentUp;
-    const missingDown = limits.requiredDown - spentDown;
-    if (missingUp > 0 || missingDown > 0) {
+    const progress = ballotProgress(votes, songs, limits);
+    if (progress.canGiveMore) {
       const parts = [
-        missingUp > 0 ? `${missingUp} up ${missingUp === 1 ? 'point' : 'points'}` : '',
-        missingDown > 0 ? `${missingDown} down ${missingDown === 1 ? 'point' : 'points'}` : '',
+        progress.unspentUp > 0
+          ? `${progress.unspentUp} up ${progress.unspentUp === 1 ? 'point' : 'points'}`
+          : '',
+        progress.unspentDown > 0
+          ? `${progress.unspentDown} down ${progress.unspentDown === 1 ? 'point' : 'points'}`
+          : '',
       ].filter(Boolean);
       add({
         code: 'unspent',

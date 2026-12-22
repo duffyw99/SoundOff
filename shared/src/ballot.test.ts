@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ballotProgress,
   checkBallot,
   seededOrder,
   voterLimits,
@@ -79,12 +80,7 @@ describe('voterLimits', () => {
   it('applies the same raise to down points, and zero when downvotes are off', () => {
     // The cap formula can exceed the pool; the pool still bounds the total.
     expect(voterLimits(withDown, 1)).toMatchObject({ downPool: 4, downCap: 5 });
-    // 4 songs: the formula gives 10, but 10 up (cap 5) + 40 down (cap 10) need 6 songs, so the
-    // caps rise until one song holds the up points and three hold the down points.
-    expect(voterLimits({ ...withDown, downvotePool: 40 }, 4)).toMatchObject({
-      upCap: 10,
-      downCap: 14,
-    });
+    expect(voterLimits({ ...withDown, downvotePool: 40 }, 4)).toMatchObject({ downCap: 10 });
     expect(voterLimits(withDown, 10)).toMatchObject({ downCap: 5 });
     expect(voterLimits(settings, 5)).toMatchObject({ downPool: 0, downCap: 0 });
     expect(voterLimits({ ...settings, downvotePool: 7 }, 5).downPool).toBe(0);
@@ -296,45 +292,96 @@ describe('final ballots: every point must be spent (FR-7.15)', () => {
   });
 });
 
-describe('voterLimits: caps are raised so every point can be spent', () => {
-  it('raises the up cap when the songs would not hold both pools', () => {
-    // 3 votable songs, up 10 and down 4, cap 3: up needs 4 songs, down 2. Must fit in 3.
-    const l = voterLimits(
-      { upvotePool: 10, perSongCap: 3, downvotesEnabled: true, downvotePool: 4 },
-      3,
-    );
-    const need = Math.ceil(10 / l.upCap) + Math.ceil(4 / l.downCap);
-    expect(need).toBeLessThanOrEqual(3);
+describe('submitting when no more points can be given (FR-7.15)', () => {
+  const fin = (input: unknown, list: ReturnType<typeof songs>, s: typeof settings = settings) =>
+    checkBallot(input, list, s, 'final');
+  // Pool 10, cap 5, one down point: the league from the bug report.
+  const oneDown = { upvotePool: 10, perSongCap: 5, downvotesEnabled: true, downvotePool: 1 };
+
+  it('lets a 3-player league submit when both songs are at the cap and the down point has nowhere to go', () => {
+    // Two songs to score. 5 + 5 uses the up pool, and neither song can take a down point as well.
+    const r = fin({ o1: { up: 5 }, o2: { up: 5 } }, songs(2, 1), oneDown);
+    expect(r).toMatchObject({ ok: true, spentUp: 10, unspentUp: 0, unspentDown: 1 });
   });
 
-  it('every limit it sets can be met by a real final ballot', () => {
-    for (let votable = 2; votable <= 6; votable++) {
-      for (const [up, down, cap] of [
-        [10, 4, 3],
-        [10, 5, 5],
-        [7, 7, 2],
-        [3, 3, 1],
-      ] as const) {
-        const s = { upvotePool: up, perSongCap: cap, downvotesEnabled: true, downvotePool: down };
-        const l = voterLimits(s, votable);
-        // Greedy fill: up points first, then down points on the songs that are left.
-        const votes: Record<string, { up?: number; down?: number }> = {};
-        let ups = up;
-        let downs = down;
-        for (let i = 0; i < votable; i++) {
-          const entry: { up?: number; down?: number } = {};
-          if (ups > 0) {
-            entry.up = Math.min(l.upCap, ups);
-            ups -= entry.up;
-          } else if (downs > 0) {
-            entry.down = Math.min(l.downCap, downs);
-            downs -= entry.down;
-          }
-          votes[`o${i + 1}`] = entry;
-        }
-        expect(ups + downs, `votable ${votable}, pools ${up}/${down}, cap ${cap}`).toBe(0);
-        expect(checkBallot(votes, songs(votable), s, 'final').ok).toBe(true);
-      }
-    }
+  it('does not raise the league’s cap to make that possible', () => {
+    expect(voterLimits(oneDown, 2)).toMatchObject({ upCap: 5, downCap: 5 });
+    expect(codes(fin({ o1: { up: 6 }, o2: { up: 4 } }, songs(2, 1), oneDown))).toEqual([
+      'over-cap',
+    ]);
+  });
+
+  it('still asks for more while any song could take it', () => {
+    // 5 + 4: the second song can take another up point.
+    const r = fin({ o1: { up: 5 }, o2: { up: 4 } }, songs(2, 1), oneDown);
+    expect(codes(r)).toEqual(['unspent']);
+    expect(!r.ok && r.problems[0]?.message).toContain('1 up point and 1 down point');
+  });
+
+  it('asks for the down point while a song with no up points could take it', () => {
+    // Three songs: two at the cap with up points, the third untouched can take the down point.
+    const r = fin({ o1: { up: 5 }, o2: { up: 5 } }, songs(3, 1), oneDown);
+    expect(codes(r)).toEqual(['unspent']);
+    expect(fin({ o1: { up: 5 }, o2: { up: 5 }, o3: { down: 1 } }, songs(3, 1), oneDown).ok).toBe(
+      true,
+    );
+  });
+
+  it('is finished when every song is at its up cap, at its down cap, or the voter’s own', () => {
+    const s = { upvotePool: 4, perSongCap: 2, downvotesEnabled: true, downvotePool: 3 };
+    // Voter has songs o1..o3 to score and m1 of their own. Up 2 + 2 (pool spent), then a down
+    // point on o3 at its cap of 1 leaves 2 down points with nowhere to go... except o3's cap here
+    // is the formula's max(2, ceil(3/3)) = 2, so it can take one more.
+    expect(codes(fin({ o1: { up: 2 }, o2: { up: 2 }, o3: { down: 1 } }, songs(3, 1), s))).toEqual([
+      'unspent',
+    ]);
+    expect(fin({ o1: { up: 2 }, o2: { up: 2 }, o3: { down: 2 } }, songs(3, 1), s)).toMatchObject({
+      ok: true,
+      unspentDown: 1,
+    });
+  });
+
+  it('a voter may waste a pool by choosing: that is finished too', () => {
+    // A down point on one song and the cap on the other leaves up points that cannot be placed.
+    const r = fin({ o1: { down: 1 }, o2: { up: 5 } }, songs(2, 1), oneDown);
+    expect(r).toMatchObject({ ok: true, unspentUp: 5, unspentDown: 0 });
+  });
+
+  it('still refuses every other problem first', () => {
+    const r = fin({ o1: { up: 6 }, o2: { up: 5 } }, songs(2, 1), oneDown);
+    expect(codes(r)).toContain('over-cap');
+    expect(codes(r)).not.toContain('unspent');
+  });
+
+  it('still lets a voter with nothing to score submit nothing', () => {
+    expect(fin({}, songs(0, 2), oneDown).ok).toBe(true);
+  });
+});
+
+describe('ballotProgress', () => {
+  const limits = voterLimits(settings, 2);
+  const e = (up: number, down = 0) => ({ up, down, comment: null });
+
+  it('counts what is spent and left', () => {
+    expect(ballotProgress({ o1: e(3) }, songs(2, 1), limits)).toMatchObject({
+      spentUp: 3,
+      unspentUp: 7,
+      spentDown: 0,
+      canGiveMore: true,
+    });
+  });
+
+  it('cannot give more once every song is at its cap or the pool is empty', () => {
+    expect(ballotProgress({ o1: e(5), o2: e(5) }, songs(2, 1), limits).canGiveMore).toBe(false);
+    expect(ballotProgress({ o1: e(5), o2: e(4) }, songs(2, 1), limits).canGiveMore).toBe(true);
+  });
+
+  it('never counts the voter’s own songs as room', () => {
+    // Only their own songs: nothing can be given.
+    expect(ballotProgress({}, songs(0, 3), voterLimits(settings, 0)).canGiveMore).toBe(false);
+    // One song to score, already full; their own song is empty but does not count.
+    expect(ballotProgress({ o1: e(10) }, songs(1, 1), voterLimits(settings, 1)).canGiveMore).toBe(
+      false,
+    );
   });
 });

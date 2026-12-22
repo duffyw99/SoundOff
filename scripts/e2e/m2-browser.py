@@ -3,7 +3,7 @@ Milestone 2 browser check: five people, one league, a whole submission phase, in
 
 Runs against a LOCAL server on the in-memory database with the fake music provider (see
 docs/m2-exit-check.md for how to start one). It creates the owner account, so it only works on a
-fresh server. Needs Python Playwright and Chromium: pip install playwright && playwright install chromium
+fresh server. Needs Python Playwright and Chromium: python -m pip install playwright && python -m playwright install chromium
 
     OWNER_SETUP_TOKEN=<the code the server was started with> python3 scripts/e2e/m2-browser.py http://127.0.0.1:8123
 

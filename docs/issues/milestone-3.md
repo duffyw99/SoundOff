@@ -11,7 +11,7 @@ Ready to turn into GitHub issues with `python3 scripts/create-issues.py docs/iss
 - **Only people who submitted can vote (FR-3.5).** Anyone in the league can listen. A member with no song in the round sees the playlist with no vote controls and is told why.
 - **A song gets points in one direction from one voter** (up or down, not both). Allowing both would let one person cancel their own points on a song, which is never what they mean.
 - **Down-vote cap.** The same auto-adjust rule as for upvotes, using the down-vote pool: `max(perSongCap, ceil(downvotePool / votableSongs))`.
-- **Submitting locks the ballot, and every point must be spent first** (decided by the league owner; FR-7.5, FR-7.15, FR-7.16). The submit button stays disabled, with a count of the up and down points still unspent, until the pools are empty. A draft can be saved with points unspent. To make spending everything always possible, the caps are raised when needed so the up and down points fit on different songs; with one votable song only the up pool is required, and with none nothing is.
+- **Submitting locks the ballot, and every point must be spent first** (decided by the league owner; FR-7.5, FR-7.15, FR-7.16). The submit button stays disabled, with a count of the up and down points still unspent, until the pools are empty or no song can take more (every song at its cap, holding points the other way, or the voter's own). The league's caps are never raised for this. A draft can be saved with points unspent.
 - **Dynamic pacing ends voting when everyone has voted** (FR-3.12): once every member who submitted a song has submitted a final ballot, voting closes at once, as if an admin ended it early.
 - **Drafts become final at the deadline (FR-7.6), as they stand** (unspent points are simply not given; the submit rule is for people pressing the button). Until the scheduler exists (Milestone 5) this happens the first time anything reads the round after voting closed, and when an admin ends voting early. It is idempotent.
 - **Absentees are disqualified from the ranking** (FR-8.8). Someone who submitted a song but cast no ballot at all sees their score but gets no rank. A partial ballot, even one finalized at the deadline with points unspent, keeps them eligible. A saved draft with no points and no comments counts as no ballot. M3 records who is an absentee when drafts are finalized; the ranking itself is Milestone 4.
@@ -123,8 +123,9 @@ Ready to turn into GitHub issues with `python3 scripts/create-issues.py docs/iss
 **Refs:** the Milestone 3 exit criteria
 
 **Tasks**
-- [ ] Extend `scripts/e2e/m2-browser.py` (or a sibling) to vote with five people and check validation and anonymity
-- [ ] A checklist for phones in `docs/m3-exit-check.md`: playback, background and screen lock, a broken video, voting on a small screen
+- [x] A sibling of `scripts/e2e/m2-browser.py`, `scripts/e2e/m3-browser.py`, that votes with five people and checks validation and anonymity (see `docs/m3-exit-check.md`)
+- [x] A checklist for phones in `docs/m3-exit-check.md`: playback, background and screen lock, a broken video, voting on a small screen
+- [ ] Run the checklist on the deployed dev service with the real API key and real phones (`docs/m3-exit-check.md`, part 2: yours to tick)
 
 **Acceptance criteria**
 - 5 test users complete a voting phase on phones, with correct validation and no ability to vote on their own songs

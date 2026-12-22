@@ -488,3 +488,39 @@ it('pins the controls and the points left together, under the player', async () 
   expect(within(dock).getByRole('button', { name: /Next song/ })).toBeInTheDocument();
   expect(document.querySelector('.player-frame')).not.toBeNull();
 });
+
+describe('when no song can take more points', () => {
+  const small: Settings = {
+    downvotesEnabled: true,
+    downvotePool: 1,
+    upvotePool: 10,
+    perSongCap: 5,
+  };
+  const three = [track(1), track(2, true), track(3)];
+
+  it('lets you submit with a down point left over once both songs are at the cap', async () => {
+    const user = userEvent.setup();
+    setup({ settings: small, tracks: three });
+    await ready();
+    await press(user, more(1), 5);
+    expect(submitButton()).toBeDisabled();
+    await press(user, more(3), 4);
+    expect(submitButton()).toBeDisabled();
+    expect(screen.getByText(/Still to spend: 1 point up and 1 point down\./)).toBeInTheDocument();
+    await user.click(more(3));
+    expect(submitButton()).toBeEnabled();
+    expect(screen.getByText(/No song can take more points/)).toBeInTheDocument();
+    expect(screen.getByText(/1 point left over/)).toBeInTheDocument();
+  });
+
+  it('lets you submit when the points that remain cannot go on any song', async () => {
+    const user = userEvent.setup();
+    setup({ settings: small, tracks: three });
+    await ready();
+    // The down point on one song and the cap on the other: five up points cannot be placed.
+    await user.click(fewer(1));
+    await press(user, more(3), 5);
+    expect(submitButton()).toBeEnabled();
+    expect(screen.getByText(/5 points left over/)).toBeInTheDocument();
+  });
+});

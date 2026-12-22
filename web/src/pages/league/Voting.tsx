@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   COMMENT_MAX_LENGTH,
+  ballotProgress,
   checkBallot,
   type BallotResponse,
   type BallotVotes,
@@ -222,12 +223,22 @@ function VotingDeck({
 
   const upLeft = limits ? limits.upPool - spent.up : 0;
   const downLeft = limits ? limits.downPool - spent.down : 0;
-  const needUp = limits ? Math.max(0, limits.requiredUp - spent.up) : 0;
-  const needDown = limits ? Math.max(0, limits.requiredDown - spent.down) : 0;
+  const progress = limits
+    ? ballotProgress(
+        votes,
+        tracks.map((t) => ({ id: t.id, mine: t.mine })),
+        limits,
+      )
+    : null;
+  const needUp = progress?.canGiveMore ? progress.unspentUp : 0;
+  const needDown = progress?.canGiveMore ? progress.unspentDown : 0;
+  const leftOver = (progress?.unspentUp ?? 0) + (progress?.unspentDown ?? 0);
   const commentOf = (id: string) => comments?.songs.find((s) => s.id === id)?.comment ?? null;
 
   const helper = check.ok
-    ? 'Every point is spent. Submitting locks your ballot, so check it first.'
+    ? leftOver > 0
+      ? `No song can take more points, so you can submit with ${points(leftOver)} left over. Submitting locks your ballot, so check it first.`
+      : 'Every point is spent. Submitting locks your ballot, so check it first.'
     : needUp > 0 || needDown > 0
       ? `Spend every point to submit. Still to spend: ${[
           needUp > 0 ? `${points(needUp)} up` : '',

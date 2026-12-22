@@ -22,7 +22,7 @@ $env:OWNER_SETUP_TOKEN = "<any made-up code, typed here only>"
 node server/dist/server.mjs
 ```
 
-In a second window (needs Python, `pip install playwright`, then `playwright install chromium`):
+In a second window (needs Python, `python -m pip install playwright`, then `python -m playwright install chromium`):
 
 ```powershell
 $env:OWNER_SETUP_TOKEN = "<the same made-up code>"
