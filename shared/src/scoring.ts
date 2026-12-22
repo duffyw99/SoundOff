@@ -113,6 +113,8 @@ const none: BallotEntry = { up: 0, down: 0, comment: null };
 
 /** The tiebreak fields, in the order they are applied (FR-8.5). */
 interface TieStats {
+  /** Counted in at least one round. Someone absent from every round is listed after everyone else. */
+  played: boolean;
   score: number;
   voterCount: number;
   downReceived: number;
@@ -123,6 +125,7 @@ interface TieStats {
 /** Orders by score, then the tiebreakers, best first; zero when level. */
 function compareStats(a: TieStats, b: TieStats): number {
   return (
+    Number(b.played) - Number(a.played) ||
     b.score - a.score ||
     b.voterCount - a.voterCount ||
     a.downReceived - b.downReceived ||
@@ -243,6 +246,7 @@ export function scoreRound(
   });
 
   const stats = (p: (typeof players)[number]): TieStats => ({
+    played: true,
     score: p.score,
     voterCount: p.voterIds.length,
     downReceived: p.downReceived,
@@ -345,6 +349,7 @@ export function buildStandings(rounds: readonly (readonly RoundOutcome[])[]): St
     }
   }
   const stats = (r: StandingsEntryDraft): TieStats => ({
+    played: r.rounds > 0,
     score: r.score,
     voterCount: r.voterCount,
     downReceived: r.downReceived,

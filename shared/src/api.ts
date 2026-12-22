@@ -2,6 +2,7 @@
 import type { JoinRequestStatus } from './joinRequest';
 import type { LeagueRole, LeagueSettings } from './league';
 import type { RoundPhase } from './roundPhase';
+import type { PlayerRoundResult, SongResult, StandingsEntry } from './scoring';
 import type { Theme, ThemeSetBy } from './themes';
 
 export interface ApiUser {
@@ -112,4 +113,40 @@ export interface RoundsResponse {
   launched: boolean;
   startsAt?: string;
   rounds: RoundView[];
+}
+
+/** A player in a round's results, with the name they had when the results were worked out. */
+export type PlayerResultView = PlayerRoundResult & { displayName: string };
+
+/**
+ * A revealed round's results (FR-9.1). Songs are joined to their titles and comments through
+ * the round's song list, which names the submitters once the round is revealed.
+ */
+export interface ResultsResponse {
+  index: number;
+  computedAt: string;
+  songs: SongResult[];
+  /** Ranked players best first, then absentees (FR-8.8). Every voter is a player. */
+  players: PlayerResultView[];
+  /** Everyone sharing first place. */
+  leaders: string[];
+  /** The one winner recorded for the round, or null when nobody scored. */
+  winnerUserId: string | null;
+}
+
+export interface StandingsView extends StandingsEntry {
+  displayName: string;
+}
+
+/** The league standings, built from the stored results of every revealed round. */
+export interface StandingsResponse {
+  roundCount: number;
+  revealedRounds: number;
+  /** True once the final round has been revealed (FR-8.14). */
+  complete: boolean;
+  entries: StandingsView[];
+  /** The champion, or everyone sharing first place. Empty until the league is complete. */
+  champions: string[];
+  /** Each revealed round and who won it, for the archive. */
+  rounds: { index: number; winnerUserId: string | null; winnerName: string | null }[];
 }

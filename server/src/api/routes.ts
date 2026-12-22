@@ -22,6 +22,12 @@ import {
   updateLeague,
 } from '../domain/leagues';
 import { buildMe, canCreateLeagues } from '../domain/me';
+import {
+  getResults,
+  getStandings,
+  recomputeResults,
+  settleRevealedRounds,
+} from '../domain/results';
 import { getBallot, saveBallot, submitBallot } from '../domain/ballots';
 import {
   editSong,
@@ -292,11 +298,15 @@ export const apiRoutes: FastifyPluginAsync<ApiOptions> = async (app: FastifyInst
       return reply.code(201).send(result);
     });
 
-    secured.get<{ Params: Params }>('/leagues/:leagueId/rounds', async (request) =>
-      listRounds(ctx, user(request).id, request.params.leagueId ?? ''),
-    );
+    secured.get<{ Params: Params }>('/leagues/:leagueId/rounds', async (request) => {
+      // A round whose voting has closed gets its winner recorded before anyone reads the list,
+      // so King of the Hill can see it (FR-9.6).
+      await settleRevealedRounds(ctx, user(request).id, request.params.leagueId ?? '');
+      return listRounds(ctx, user(request).id, request.params.leagueId ?? '');
+    });
 
     secured.patch<{ Params: Params }>('/leagues/:leagueId/rounds/:index/theme', async (request) => {
+      await settleRevealedRounds(ctx, user(request).id, request.params.leagueId ?? '');
       const body = bodyOf(request);
       return setRoundTheme(
         ctx,
@@ -339,6 +349,29 @@ export const apiRoutes: FastifyPluginAsync<ApiOptions> = async (app: FastifyInst
         },
       },
     };
+
+    secured.get<{ Params: Params }>('/leagues/:leagueId/rounds/:index/results', async (request) =>
+      getResults(ctx, user(request).id, request.params.leagueId ?? '', request.params.index ?? ''),
+    );
+
+    secured.get<{ Params: Params }>('/leagues/:leagueId/standings', async (request) =>
+      getStandings(ctx, user(request).id, request.params.leagueId ?? ''),
+    );
+
+    secured.post<{ Params: Params }>(
+      '/leagues/:leagueId/rounds/:index/results/recompute',
+      async (request) =>
+        recomputeResults(
+          ctx,
+          user(request).id,
+          request.params.leagueId ?? '',
+          request.params.index ?? '',
+        ),
+    );
+
+    secured.post<{ Params: Params }>('/leagues/:leagueId/results/recompute', async (request) =>
+      recomputeResults(ctx, user(request).id, request.params.leagueId ?? '', null),
+    );
 
     secured.get<{ Params: Params }>('/leagues/:leagueId/rounds/:index/songs', async (request) =>
       listRoundSongs(
