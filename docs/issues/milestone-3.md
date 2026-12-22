@@ -96,10 +96,10 @@ Ready to turn into GitHub issues with `python3 scripts/create-issues.py docs/iss
 **Refs:** FR-6.2 to FR-6.6
 
 **Tasks**
-- [ ] IFrame player and tracklist (title, artist, duration only), next, previous, tap to jump
-- [ ] Error skipping with a notice and an "Open on YouTube" link; the player always visible
-- [ ] Remember the current track within the session
-- [ ] Wrapper around the IFrame API that tests can fake
+- [x] IFrame player and tracklist (title, artist, duration only), next, previous, tap to jump
+- [x] Error skipping with a notice and an "Open on YouTube" link; the player always visible
+- [x] Remember the current track within the session
+- [x] Wrapper around the IFrame API that tests can fake
 
 **Acceptance criteria**
 - The playlist plays in order on a phone, a broken video is skipped with a visible reason

@@ -8,6 +8,7 @@ import { useAsync, useNow } from '../../hooks';
 import { usePageTitle } from '../../title';
 import { useLeague } from './context';
 import { PHASE_LABEL, phaseNow } from './roundState';
+import { Listening } from './Listening';
 import { Submissions } from './Submissions';
 import { WinnerThemePrompt } from './WinnerThemePrompt';
 import type { RoundView } from '@soundoff/shared';
@@ -116,6 +117,9 @@ function RoundDetail({
       <Timeline round={round} phase={phase} now={now} />
 
       {phase === 'submission' && <Submissions leagueId={leagueId} roundIndex={round.index} />}
+      {(phase === 'voting' || phase === 'revealed') && (
+        <Listening leagueId={leagueId} roundIndex={round.index} />
+      )}
       {(phase === 'voting' || phase === 'revealed') && (
         <AfterSubmissions leagueId={leagueId} round={round} phase={phase} />
       )}
