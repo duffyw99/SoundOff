@@ -17,6 +17,8 @@ const base = {
   'GET /api/me': () => meFixture(),
   'GET /api/leagues/:id': leagueFixture({ launched: true, role: 'member' }),
   'GET /api/leagues/:id/requests': [],
+  // The listening screen's playlist, which these tests do not look at.
+  'GET /api/leagues/:id/rounds/:index/playlist': { phase: 'voting', tracks: [] },
 };
 const previewOf = (n: number, warnings: Array<{ code: string; message: string }> = []) => ({
   track: {

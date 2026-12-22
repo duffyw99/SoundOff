@@ -8,6 +8,7 @@ import type {
   MeResponse,
   MemberView,
   MySubmissionsResponse,
+  PlaylistResponse,
   RoundSongsResponse,
   PendingRequestView,
   PreviewResponse,
@@ -114,6 +115,8 @@ export const api = {
     call<RoundsResponse>('POST', `${league(id)}/rounds/${index}/extend`, { phase, to }),
   roundSongs: (id: string, index: number) =>
     call<RoundSongsResponse>('GET', `${league(id)}/rounds/${index}/songs`),
+  playlist: (id: string, index: number) =>
+    call<PlaylistResponse>('GET', `${league(id)}/rounds/${index}/playlist`),
   mySongs: (id: string, index: number) =>
     call<MySubmissionsResponse>('GET', `${league(id)}/rounds/${index}/submissions/mine`),
   previewSong: (id: string, index: number, link: string, replacing?: string) =>

@@ -466,3 +466,79 @@ details.fold summary {
   margin: 0.2rem 0;
   overflow-wrap: anywhere;
 }
+
+/* ---- the listening screen (FR-6.2 to FR-6.5) ---- */
+.listen {
+  margin-top: 1rem;
+}
+.player-dock {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--bg);
+  padding: 0.5rem 0;
+  border-bottom: 2px solid var(--text);
+}
+.player-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #000;
+  border: 2px solid var(--text);
+}
+.player-frame iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.player-now {
+  margin: 0.5rem 0 0.25rem;
+  font-weight: 700;
+}
+.player-controls {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.tracklist {
+  list-style: none;
+  margin: 1rem 0 0;
+  padding: 0;
+}
+.track {
+  border-bottom: 1px solid var(--rule);
+  padding: 0.25rem 0;
+}
+.track-pick {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  color: inherit;
+  border: 2px solid transparent;
+  padding: 0.6rem 0.5rem;
+  min-height: 44px;
+  font: inherit;
+  cursor: pointer;
+}
+.track-pick[aria-current='true'] {
+  border-color: var(--text);
+  background: var(--surface);
+}
+.track-title {
+  font-weight: 700;
+  display: block;
+}
+.track-failed {
+  padding: 0 0.5rem 0.4rem;
+  margin: 0;
+  color: var(--danger);
+}
+@media (max-height: 560px) {
+  /* On a short screen, a pinned player would leave no room for the list. */
+  .player-dock {
+    position: static;
+  }
+}
