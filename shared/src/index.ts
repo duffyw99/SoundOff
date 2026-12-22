@@ -1,4 +1,4 @@
-export { effectiveCap, songNetScore } from './scoring';
+export * from './scoring';
 export {
   YOUTUBE_VIDEO_ID_RE,
   extractYouTubeVideoId,
