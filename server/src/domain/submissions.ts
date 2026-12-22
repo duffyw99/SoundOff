@@ -1,12 +1,15 @@
 import { createHash } from 'node:crypto';
 import {
   SUBMISSION_ID_FORMAT,
+  seededOrder,
   cleanArtist,
   cleanComment,
   normalizeArtist,
   normalizeForMatch,
   phaseAt,
+  type BallotSong,
   type MySubmissionsResponse,
+  type PlaylistResponse,
   type PreviewResponse,
   type RoundSongsResponse,
   type SubmissionView,
@@ -484,9 +487,40 @@ async function loadRound(ctx: Ctx, userId: string, leagueId: string, indexParam:
   return { league, index, round };
 }
 
+/** Every player's songs for a round. The one place that lists a round's entries. */
+async function readEntries(ctx: Ctx, leagueId: string, index: number): Promise<EntryDoc[]> {
+  return (await ctx.db.list<EntryDoc>(paths.entries(leagueId, index))).map((e) => e.data);
+}
+
+/**
+ * The round's playlist order (FR-6.8). The first time it is needed it is made with a seeded
+ * shuffle and stored on the round inside a transaction, so two people asking at once store one
+ * order and everyone gets that one. It is never changed afterwards. The songs cannot change once
+ * voting has opened, so the order always covers them.
+ */
+async function playlistOrderFor(
+  ctx: Ctx,
+  leagueId: string,
+  index: number,
+  round: RoundDoc,
+  entries: readonly EntryDoc[],
+): Promise<string[]> {
+  if (round.playlistOrder) return round.playlistOrder;
+  const ids = entries.flatMap((e) => e.submissions.map((s) => s.id));
+  if (ids.length === 0) return [];
+  const candidate = seededOrder(ids, `${leagueId}:${index}`);
+  return ctx.db.transact(async (tx) => {
+    const current = await tx.get<RoundDoc>(paths.round(leagueId, index));
+    if (!current) throw new DomainError('not-found', 'Round not found.');
+    if (current.playlistOrder) return current.playlistOrder;
+    tx.set(paths.round(leagueId, index), { ...current, playlistOrder: candidate });
+    return candidate;
+  });
+}
+
 /**
  * The songs of a round that the caller may see, which depends on the round's phase (see
- * `visibleSongs`). This is the only function that reads other players' songs.
+ * `visibleSongs`). From voting on they come in the round's one playlist order.
  */
 export async function listRoundSongs(
   ctx: Ctx,
@@ -496,21 +530,71 @@ export async function listRoundSongs(
 ): Promise<RoundSongsResponse> {
   const { league, index, round } = await loadRound(ctx, userId, leagueId, indexParam);
   const phase = phaseAt(round, ctx.now());
-  const entries = (await ctx.db.list<EntryDoc>(paths.entries(leagueId, index))).map((e) => e.data);
+  const entries = await readEntries(ctx, leagueId, index);
   const names = new Map<string, string>();
   if (phase === 'revealed') {
     for (const m of await ctx.db.list<MemberDoc>(paths.members(leagueId))) {
       names.set(m.id, m.data.displayName);
     }
   }
+  const playlistOrder =
+    phase === 'voting' || phase === 'revealed'
+      ? await playlistOrderFor(ctx, leagueId, index, round, entries)
+      : undefined;
   const songs = visibleSongs({
     phase,
     requesterId: userId,
     commentVisibility: league.settings.commentVisibility,
     entries,
     names,
+    playlistOrder,
   });
   return { phase, songs };
+}
+
+/**
+ * The playlist to listen to (FR-6.1): the round's songs in the one stored order, with nothing
+ * that says who submitted what. It exists from the moment voting opens.
+ */
+export async function getPlaylist(
+  ctx: Ctx,
+  userId: string,
+  leagueId: string,
+  indexParam: string,
+): Promise<PlaylistResponse> {
+  const { phase, songs } = await listRoundSongs(ctx, userId, leagueId, indexParam);
+  if (phase === 'scheduled' || phase === 'submission') {
+    throw new DomainError('conflict', 'The playlist opens when voting does.');
+  }
+  return {
+    phase,
+    tracks: songs.map((s) => ({
+      id: s.id,
+      trackId: s.trackId,
+      url: s.url,
+      title: s.title,
+      artist: s.artist,
+      durationSeconds: s.durationSeconds,
+      thumbnailUrl: s.thumbnailUrl,
+      mine: s.mine,
+    })),
+  };
+}
+
+/**
+ * Which songs a ballot may score: every song in the round, and whether it is the caller's. This is
+ * all the ballot code learns about stored songs, which is IDs and ownership and nothing else.
+ */
+export async function ballotSongs(
+  ctx: Ctx,
+  leagueId: string,
+  index: number,
+  userId: string,
+): Promise<BallotSong[]> {
+  const entries = await readEntries(ctx, leagueId, index);
+  return entries.flatMap((e) =>
+    e.submissions.map((s) => ({ id: s.id, mine: s.userId === userId })),
+  );
 }
 
 /** The caller's own songs for a round, in any phase, in the shape the submission screen uses. */

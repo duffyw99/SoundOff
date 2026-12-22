@@ -55,10 +55,22 @@ describe('who may touch stored submissions', () => {
     expect(removal.match(/paths\.entries\(/g)).toHaveLength(1);
     expect(removal).not.toMatch(/return|visibleSongs|SongView/);
     const reading = text.replace(removal, '');
+    // One function lists the entries. It has exactly two callers: the filtered song list, and the
+    // ballot's list of IDs, which says nothing about a song except its ID and whether it is the caller's.
     expect(reading.match(/paths\.entries\(/g)).toHaveLength(1);
-    const body = reading.slice(reading.indexOf('export async function listRoundSongs'));
-    expect(body.indexOf('paths.entries(')).toBeGreaterThan(-1);
-    expect(body.indexOf('visibleSongs(')).toBeGreaterThan(body.indexOf('paths.entries('));
+    expect(reading.match(/await readEntries\(ctx/g)).toHaveLength(2);
+
+    const listing = reading.slice(reading.indexOf('export async function listRoundSongs'));
+    const listingBody = listing.slice(0, listing.indexOf('\n}\n'));
+    expect(listingBody.indexOf('readEntries(')).toBeGreaterThan(-1);
+    expect(listingBody.indexOf('visibleSongs(')).toBeGreaterThan(
+      listingBody.indexOf('readEntries('),
+    );
+
+    const ids = reading.slice(reading.indexOf('export async function ballotSongs'));
+    const idsBody = ids.slice(0, ids.indexOf('\n}\n'));
+    expect(idsBody).toContain('({ id: s.id, mine: s.userId === userId })');
+    expect(idsBody).not.toMatch(/title|artist|trackId|comment|\.url/);
   });
 
   it('the filter file imports nothing that can read the database', () => {
@@ -81,6 +93,10 @@ describe('routes that carry song data', () => {
   // fails this test until it is listed here, which is the prompt to put it in the anonymity matrix
   // (`api/anonymity.api.test.ts`).
   const COVERED = [
+    'GET /api/leagues/:leagueId/rounds/:index/ballot',
+    'GET /api/leagues/:leagueId/rounds/:index/playlist',
+    'POST /api/leagues/:leagueId/rounds/:index/ballot/submit',
+    'PUT /api/leagues/:leagueId/rounds/:index/ballot',
     'GET /api/leagues/:leagueId/rounds/:index/songs',
     'GET /api/leagues/:leagueId/rounds/:index/submissions/mine',
     'PATCH /api/leagues/:leagueId/rounds/:index/submissions/:submissionId',

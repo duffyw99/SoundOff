@@ -6,6 +6,7 @@
 import { effectiveCap } from './scoring';
 import { cleanComment } from './submissions';
 import { hashString } from './hash';
+import type { RoundPhase } from './roundPhase';
 
 // ------------------------------------------------------------------------------------ order
 
@@ -281,4 +282,49 @@ export function checkBallot(
     unspentUp: limits.upPool - spentUp,
     unspentDown: limits.downPool - spentDown,
   };
+}
+
+// ---------------------------------------------------------------------------- API shapes
+
+/** One song in the playlist. It never says who submitted it. `mine` marks the viewer's own. */
+export interface PlaylistTrack {
+  id: string;
+  trackId: string;
+  url: string;
+  title: string;
+  artist: string;
+  durationSeconds: number | null;
+  thumbnailUrl: string;
+  mine: boolean;
+}
+
+export interface PlaylistResponse {
+  phase: RoundPhase;
+  /** The same order for everyone, fixed when voting first opened (FR-6.8). */
+  tracks: PlaylistTrack[];
+}
+
+export interface BallotView {
+  status: 'draft' | 'final';
+  votes: BallotVotes;
+  updatedAt: string;
+  /** Set once the ballot is final. A final ballot is locked (FR-7.16). */
+  finalizedAt: string | null;
+}
+
+/** The caller's own ballot and what they may do with it. Never anyone else's (FR-7.12). */
+export interface BallotResponse {
+  phase: RoundPhase;
+  canVote: boolean;
+  /** Why not, when `canVote` is false. */
+  reason: string | null;
+  /** Null until voting has opened. */
+  limits: VoterLimits | null;
+  ballot: BallotView | null;
+}
+
+export interface SaveBallotResponse {
+  ballot: BallotView;
+  unspentUp: number;
+  unspentDown: number;
 }

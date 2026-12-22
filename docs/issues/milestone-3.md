@@ -52,10 +52,10 @@ Ready to turn into GitHub issues with `python3 scripts/create-issues.py docs/iss
 **Refs:** FR-6.1, FR-6.8, NFR-1
 
 **Tasks**
-- [ ] Store the order on the round the first time it is needed in Voting (transactional, once)
-- [ ] `GET /api/leagues/:id/rounds/:n/playlist`: the songs in that order, through the visibility filter, with no names
-- [ ] The songs list uses the same order from Voting on
-- [ ] Add the route to the anonymity inventory and matrix
+- [x] Store the order on the round the first time it is needed in Voting (transactional, once)
+- [x] `GET /api/leagues/:id/rounds/:n/playlist`: the songs in that order, through the visibility filter, with no names
+- [x] The songs list uses the same order from Voting on
+- [x] Add the route to the anonymity inventory and matrix
 
 **Acceptance criteria**
 - Everyone gets the same order, it never changes, two simultaneous first requests store one order, and nothing names a submitter before the reveal
@@ -66,11 +66,11 @@ Ready to turn into GitHub issues with `python3 scripts/create-issues.py docs/iss
 **Refs:** FR-7.1 to FR-7.8, FR-7.10 to FR-7.16
 
 **Tasks**
-- [ ] Storage for ballots and the `Db` contract tests for it
-- [ ] `GET /api/leagues/:id/rounds/:n/ballot` (the caller's own), `PUT` (save a draft), `POST …/ballot/submit` (final)
-- [ ] Validate with the shared functions (`draft` mode for saving, `final` mode for submitting); refuse when the round is not in Voting, or the caller did not submit
-- [ ] A final ballot is locked: a later save or submit is refused with a conflict
-- [ ] Add every route to the anonymity inventory; a test that nobody can read anyone else's ballot
+- [x] Storage for ballots and the `Db` contract tests for it
+- [x] `GET /api/leagues/:id/rounds/:n/ballot` (the caller's own), `PUT` (save a draft), `POST …/ballot/submit` (final)
+- [x] Validate with the shared functions (`draft` mode for saving, `final` mode for submitting); refuse when the round is not in Voting, or the caller did not submit
+- [x] A final ballot is locked: a later save or submit is refused with a conflict
+- [x] Add every route to the anonymity inventory; a test that nobody can read anyone else's ballot
 
 **Acceptance criteria**
 - A voter cannot score their own songs by any route, and nothing about a ballot reaches anyone else
