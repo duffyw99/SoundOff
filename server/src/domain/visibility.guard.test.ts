@@ -55,10 +55,11 @@ describe('who may touch stored submissions', () => {
     expect(removal.match(/paths\.entries\(/g)).toHaveLength(1);
     expect(removal).not.toMatch(/return|visibleSongs|SongView/);
     const reading = text.replace(removal, '');
-    // One function lists the entries. It has exactly two callers: the filtered song list, and the
-    // ballot's list of IDs, which says nothing about a song except its ID and whether it is the caller's.
+    // One function lists the entries. It has exactly three callers: the filtered song list; the
+    // ballot's list of IDs, which says nothing about a song except its ID and whether it is the
+    // caller's; and a count of songs per person, which only the settling code may use.
     expect(reading.match(/paths\.entries\(/g)).toHaveLength(1);
-    expect(reading.match(/await readEntries\(ctx/g)).toHaveLength(2);
+    expect(reading.match(/await readEntries\(ctx/g)).toHaveLength(3);
 
     const listing = reading.slice(reading.indexOf('export async function listRoundSongs'));
     const listingBody = listing.slice(0, listing.indexOf('\n}\n'));
@@ -71,6 +72,16 @@ describe('who may touch stored submissions', () => {
     const idsBody = ids.slice(0, ids.indexOf('\n}\n'));
     expect(idsBody).toContain('({ id: s.id, mine: s.userId === userId })');
     expect(idsBody).not.toMatch(/title|artist|trackId|comment|\.url/);
+
+    const counts = reading.slice(reading.indexOf('export async function submitterCounts'));
+    const countsBody = counts.slice(0, counts.indexOf('\n}\n'));
+    expect(countsBody).not.toMatch(/title|artist|trackId|comment|\.url/);
+    const users = sourceFiles(SRC)
+      .filter((f) => !isTest(f))
+      .filter((f) => /\bsubmitterCounts\b/.test(readFileSync(f, 'utf8')))
+      .map(rel)
+      .sort();
+    expect(users).toEqual(['domain/settle.ts', 'domain/submissions.ts']);
   });
 
   it('the filter file imports nothing that can read the database', () => {

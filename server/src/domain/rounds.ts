@@ -286,32 +286,59 @@ export async function changeRound(
     const loaded = await load(tx, leagueId);
     if (!loaded.league.launch) throw notLaunched();
 
-    const states: RoundState[] = loaded.rounds.map((r) => ({
-      submissionOpensAt: r.submissionOpensAt,
-      submissionClosesAt: r.submissionClosesAt,
-      votingClosesAt: r.votingClosesAt,
-      version: r.version,
-    }));
-    const result = applyRoundAction(states, index, action, now, loaded.league.settings.pacing);
-    if (!result.ok) {
-      const code =
-        result.reason === 'no-such-round'
-          ? 'not-found'
-          : result.reason === 'wrong-phase'
-            ? 'conflict'
-            : 'invalid';
-      throw new DomainError(code, result.message);
-    }
-
-    for (const changed of result.changedRounds) {
-      const doc = loaded.rounds[changed - 1] as RoundDoc;
-      const next = result.rounds[changed - 1] as RoundState;
-      doc.submissionOpensAt = next.submissionOpensAt;
-      doc.submissionClosesAt = next.submissionClosesAt;
-      doc.votingClosesAt = next.votingClosesAt;
-      doc.version = next.version;
-      tx.set(paths.round(leagueId, changed), doc);
-    }
+    runAction(tx, leagueId, loaded, index, action, now);
     return toResponse(loaded, { id: userId, role: member.role }, now);
+  });
+}
+
+/** Applies an action to the loaded rounds and buffers the writes. Reads must already be done. */
+function runAction(
+  tx: { set(path: string, data: RoundDoc): void },
+  leagueId: string,
+  loaded: Loaded,
+  index: number,
+  action: RoundAction,
+  now: Date,
+): void {
+  const states: RoundState[] = loaded.rounds.map((r) => ({
+    submissionOpensAt: r.submissionOpensAt,
+    submissionClosesAt: r.submissionClosesAt,
+    votingClosesAt: r.votingClosesAt,
+    version: r.version,
+  }));
+  const result = applyRoundAction(states, index, action, now, loaded.league.settings.pacing);
+  if (!result.ok) {
+    const code =
+      result.reason === 'no-such-round'
+        ? 'not-found'
+        : result.reason === 'wrong-phase'
+          ? 'conflict'
+          : 'invalid';
+    throw new DomainError(code, result.message);
+  }
+
+  for (const changed of result.changedRounds) {
+    const doc = loaded.rounds[changed - 1] as RoundDoc;
+    const next = result.rounds[changed - 1] as RoundState;
+    doc.submissionOpensAt = next.submissionOpensAt;
+    doc.submissionClosesAt = next.submissionClosesAt;
+    doc.votingClosesAt = next.votingClosesAt;
+    doc.version = next.version;
+    tx.set(paths.round(leagueId, changed), doc);
+  }
+}
+
+/**
+ * Ends a round's voting now, as an admin's "end voting" does, following the league's pacing (in
+ * Dynamic pacing later phases move earlier by the time saved). Nothing is checked about who asks:
+ * this is for the server itself, when everyone has voted. If voting has already ended it changes
+ * nothing.
+ */
+export async function endVotingNow(ctx: Ctx, leagueId: string, index: number): Promise<void> {
+  const now = ctx.now();
+  await ctx.db.transact(async (tx) => {
+    const loaded = await load(tx, leagueId);
+    if (!loaded.league.launch) throw notLaunched();
+    runAction(tx, leagueId, loaded, index, { type: 'advance', from: 'voting' }, now);
   });
 }

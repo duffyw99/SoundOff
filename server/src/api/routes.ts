@@ -32,7 +32,8 @@ import {
   submitSong,
   swapSong,
 } from '../domain/submissions';
-import { changeRound, launchLeague, listRounds, setRoundTheme } from '../domain/rounds';
+import { changeRound, launchLeague, listRounds, parseIndex, setRoundTheme } from '../domain/rounds';
+import { settleRound } from '../domain/settle';
 import { leaveLeague, listMembers, removeMember, setRole } from '../domain/members';
 import { getAppConfig, bootstrapOwner } from '../domain/setup';
 import { paths } from '../domain/paths';
@@ -309,15 +310,21 @@ export const apiRoutes: FastifyPluginAsync<ApiOptions> = async (app: FastifyInst
     for (const kind of ['advance', 'extend'] as const) {
       secured.post<{ Params: Params }>(
         `/leagues/:leagueId/rounds/:index/${kind}`,
-        async (request) =>
-          changeRound(
+        async (request) => {
+          const leagueId = request.params.leagueId ?? '';
+          const result = await changeRound(
             ctx,
             user(request).id,
-            request.params.leagueId ?? '',
+            leagueId,
             request.params.index,
             kind,
             bodyOf(request),
-          ),
+          );
+          // Ending voting early finalizes the drafts now (FR-7.6). Harmless for anything else.
+          if (kind === 'advance')
+            await settleRound(ctx, leagueId, parseIndex(request.params.index));
+          return result;
+        },
       );
     }
 

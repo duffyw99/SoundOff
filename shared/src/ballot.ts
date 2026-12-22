@@ -327,4 +327,6 @@ export interface SaveBallotResponse {
   ballot: BallotView;
   unspentUp: number;
   unspentDown: number;
+  /** True when this was the last ballot needed and voting has ended early (FR-3.12). */
+  votingClosed?: true;
 }

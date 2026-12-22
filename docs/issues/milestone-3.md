@@ -81,11 +81,11 @@ Ready to turn into GitHub issues with `python3 scripts/create-issues.py docs/iss
 **Refs:** FR-7.6, FR-3.4, FR-3.12, FR-8.8
 
 **Tasks**
-- [ ] A function that finalizes every draft of a round once voting has closed, idempotent
-- [ ] Run it on the first read after voting closes and when an admin ends voting early
-- [ ] When voting has closed, work out who is an absentee (FR-8.8): submitted a song, no final ballot after finalizing, not counting members with nothing to vote on; expose it as a function Milestone 4's standings will use
-- [ ] Dynamic pacing: when the last member who submitted a song submits a final ballot, voting ends at once through the same code as an admin's early end (later phases move earlier); Steady pacing never does this; a member with no votable songs does not hold it open
-- [ ] Tests: draft at the deadline, no ballot at all, a final ballot untouched, absentee versus empty draft versus partial draft, two callers at once, the last voter in Dynamic and in Steady
+- [x] A function that finalizes every draft of a round once voting has closed, idempotent
+- [x] Run it on the first read after voting closes and when an admin ends voting early
+- [x] When voting has closed, work out who is an absentee (FR-8.8): submitted a song, no final ballot after finalizing, not counting members with nothing to vote on; expose it as a function Milestone 4's standings will use
+- [x] Dynamic pacing: when the last member who submitted a song submits a final ballot, voting ends at once through the same code as an admin's early end (later phases move earlier); Steady pacing never does this; a member with no votable songs does not hold it open
+- [x] Tests: draft at the deadline, no ballot at all, a final ballot untouched, absentee versus empty draft versus partial draft, two callers at once, the last voter in Dynamic and in Steady
 
 **Acceptance criteria**
 - No draft is left a draft after voting closes, and doing it twice changes nothing

@@ -16,6 +16,7 @@ import type { BallotDoc, LeagueDoc, RoundDoc } from './docs';
 import { DomainError } from './errors';
 import { paths } from './paths';
 import { parseIndex } from './rounds';
+import { closeVotingIfEveryoneVoted, settleRound } from './settle';
 import { ballotSongs } from './submissions';
 
 /**
@@ -86,7 +87,10 @@ export async function getBallot(
   leagueId: string,
   indexParam: string,
 ): Promise<BallotResponse> {
-  const { league, index, phase } = await load(ctx, ctx.db, userId, leagueId, indexParam);
+  const first = await load(ctx, ctx.db, userId, leagueId, indexParam);
+  // Voting has closed: any drafts become final, and then this read shows the final state.
+  if (first.phase === 'revealed') await settleRound(ctx, leagueId, first.index);
+  const { league, index, phase } = first;
   const doc = await ctx.db.get<BallotDoc>(paths.ballot(leagueId, index, userId));
   if (phase === 'scheduled' || phase === 'submission') {
     // Nothing about the round's songs is told to anyone before voting opens, not even how many.
@@ -120,7 +124,7 @@ async function store(
   const reason = reasonCannotVote('voting', songs);
   if (reason) throw new DomainError('forbidden', reason);
 
-  return ctx.db.transact(async (tx) => {
+  const saved = await ctx.db.transact(async (tx) => {
     const { league, phase } = await load(ctx, tx, userId, leagueId, indexParam);
     const existing = await tx.get<BallotDoc>(paths.ballot(leagueId, index, userId));
     if (phase !== 'voting') throw new DomainError('conflict', NOT_VOTING[phase]);
@@ -144,6 +148,14 @@ async function store(
     tx.set(paths.ballot(leagueId, index, userId), doc);
     return { ballot: toView(doc), unspentUp: result.unspentUp, unspentDown: result.unspentDown };
   });
+
+  // The last person to vote ends voting at once in Dynamic pacing (FR-3.12). The ballot is already
+  // saved, so a failure here must not make it look as if it was not.
+  if (mode === 'final') {
+    const closed = await closeVotingIfEveryoneVoted(ctx, leagueId, index).catch(() => false);
+    if (closed) return { ...saved, votingClosed: true };
+  }
+  return saved;
 }
 
 /** Saves the caller's draft. It may leave points unspent, and it replaces the previous draft. */

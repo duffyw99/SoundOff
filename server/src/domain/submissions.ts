@@ -582,6 +582,25 @@ export async function getPlaylist(
 }
 
 /**
+ * How many songs each person submitted in a round, by user ID. For the server's own bookkeeping
+ * (who is expected to vote, who is absent). It must never be sent to anyone while the round's
+ * songs are anonymous: it names submitters.
+ */
+export async function submitterCounts(
+  ctx: Ctx,
+  leagueId: string,
+  index: number,
+): Promise<Map<string, number>> {
+  const counts = new Map<string, number>();
+  for (const entry of await readEntries(ctx, leagueId, index)) {
+    for (const song of entry.submissions) {
+      counts.set(song.userId, (counts.get(song.userId) ?? 0) + 1);
+    }
+  }
+  return counts;
+}
+
+/**
  * Which songs a ballot may score: every song in the round, and whether it is the caller's. This is
  * all the ballot code learns about stored songs, which is IDs and ownership and nothing else.
  */
