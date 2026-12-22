@@ -7,6 +7,7 @@ import {
   normalizeArtist,
   normalizeForMatch,
   phaseAt,
+  type ScoredSong,
   type BallotSong,
   type MySubmissionsResponse,
   type PlaylistResponse,
@@ -598,6 +599,26 @@ export async function submitterCounts(
     }
   }
   return counts;
+}
+
+/**
+ * Every song of a revealed round with its submitter and the time it was submitted, which is all
+ * the scoring needs (FR-8.5, FR-9.6). It names submitters, so it refuses before the reveal: only
+ * `domain/results.ts` may call it.
+ */
+export async function scoringSongs(
+  ctx: Ctx,
+  leagueId: string,
+  index: number,
+): Promise<ScoredSong[]> {
+  const round = await ctx.db.get<RoundDoc>(paths.round(leagueId, index));
+  if (!round || phaseAt(round, ctx.now()) !== 'revealed') {
+    throw new DomainError('conflict', 'The results are not out yet.');
+  }
+  const entries = await readEntries(ctx, leagueId, index);
+  return entries.flatMap((e) =>
+    e.submissions.map((s) => ({ id: s.id, userId: s.userId, submittedAt: s.createdAt })),
+  );
 }
 
 /**

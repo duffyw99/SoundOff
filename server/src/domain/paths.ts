@@ -37,6 +37,9 @@ export const paths = {
   ballots: (leagueId: string, index: number) => `leagues/${leagueId}/rounds/${index}/ballots`,
   ballot: (leagueId: string, index: number, userId: string) =>
     `leagues/${leagueId}/rounds/${index}/ballots/${userId}`,
+  /** leagues/{leagueId}/results/{index}: a revealed round's stored results */
+  results: (leagueId: string) => `leagues/${leagueId}/results`,
+  result: (leagueId: string, index: number) => `leagues/${leagueId}/results/${index}`,
   joinRequests: (leagueId: string) => `leagues/${leagueId}/joinRequests`,
   joinRequest: (leagueId: string, userId: string) => `leagues/${leagueId}/joinRequests/${userId}`,
 };

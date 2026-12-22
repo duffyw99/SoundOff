@@ -27,7 +27,7 @@ Ready to turn into GitHub issues with `python3 scripts/create-issues.py docs/iss
 **Tasks**
 - [x] Record the decisions above in `docs/requirements.md` as numbered requirements
 - [x] Resolve Open Question 1 and extend the scoring reference (Section 7)
-- [ ] List every new endpoint and where it must be added to the anonymity inventory (done with M4-3)
+- [x] List every new endpoint and where it must be added to the anonymity inventory (done with M4-3)
 
 **Acceptance criteria**
 - A reader can work out any song's score, any player's rank and the round winner from the document alone
@@ -55,13 +55,13 @@ Ready to turn into GitHub issues with `python3 scripts/create-issues.py docs/iss
 **Refs:** FR-9.1, FR-9.3, FR-9.6 to FR-9.9, FR-4.4
 
 **Tasks**
-- [ ] A reader in `domain/submissions.ts` that returns every song of a revealed round with its submitter, for scoring only; the visibility guard test is extended for it
-- [ ] A song's submission time reaches the scoring (earliest submission is a tiebreaker)
-- [ ] `domain/results.ts`: settle the round, compute with `scoreRound`, store the results with the display names, and set the round's `winnerUserId`, all safe to repeat
-- [ ] `GET /api/leagues/:id/rounds/:n/results` (members, revealed only) and `GET /api/leagues/:id/standings`
-- [ ] Admin recompute for one round and for the whole league
-- [ ] Anonymity inventory and matrix updated: before the reveal nothing in any response names a submitter or a voter
-- [ ] King of the Hill reads the recorded winner (the test-only helper is no longer needed)
+- [x] A reader in `domain/submissions.ts` that returns every song of a revealed round with its submitter, for scoring only; the visibility guard test is extended for it
+- [x] A song's submission time reaches the scoring (earliest submission is a tiebreaker)
+- [x] `domain/results.ts`: settle the round, compute with `scoreRound`, store the results with the display names, and set the round's `winnerUserId`, all safe to repeat
+- [x] `GET /api/leagues/:id/rounds/:n/results` (members, revealed only) and `GET /api/leagues/:id/standings`
+- [x] Admin recompute for one round and for the whole league
+- [x] Anonymity inventory and matrix updated: before the reveal nothing in any response names a submitter or a voter
+- [x] King of the Hill reads the recorded winner: listing the rounds or setting a theme records it first, so no test-only helper is needed
 
 ## M4-4: Reveal screen
 

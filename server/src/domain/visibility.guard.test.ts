@@ -55,11 +55,12 @@ describe('who may touch stored submissions', () => {
     expect(removal.match(/paths\.entries\(/g)).toHaveLength(1);
     expect(removal).not.toMatch(/return|visibleSongs|SongView/);
     const reading = text.replace(removal, '');
-    // One function lists the entries. It has exactly three callers: the filtered song list; the
+    // One function lists the entries. It has exactly four callers: the filtered song list; the
     // ballot's list of IDs, which says nothing about a song except its ID and whether it is the
-    // caller's; and a count of songs per person, which only the settling code may use.
+    // caller's; a count of songs per person, which only the settling code may use; and the list
+    // of songs for scoring, which refuses before the reveal and only the results code may use.
     expect(reading.match(/paths\.entries\(/g)).toHaveLength(1);
-    expect(reading.match(/await readEntries\(ctx/g)).toHaveLength(3);
+    expect(reading.match(/await readEntries\(ctx/g)).toHaveLength(4);
 
     const listing = reading.slice(reading.indexOf('export async function listRoundSongs'));
     const listingBody = listing.slice(0, listing.indexOf('\n}\n'));
@@ -82,6 +83,31 @@ describe('who may touch stored submissions', () => {
       .map(rel)
       .sort();
     expect(users).toEqual(['domain/settle.ts', 'domain/submissions.ts']);
+
+    const scoring = reading.slice(reading.indexOf('export async function scoringSongs'));
+    const scoringBody = scoring.slice(0, scoring.indexOf('\n}\n'));
+    expect(scoringBody).toContain("!== 'revealed'");
+    expect(scoringBody).toContain('({ id: s.id, userId: s.userId, submittedAt: s.createdAt })');
+    expect(scoringBody).not.toMatch(/title|artist|trackId|comment|\.url/);
+    const scorers = sourceFiles(SRC)
+      .filter((f) => !isTest(f))
+      .filter((f) => /\bscoringSongs\b/.test(readFileSync(f, 'utf8')))
+      .map(rel)
+      .sort();
+    expect(scorers).toEqual(['domain/results.ts', 'domain/submissions.ts']);
+  });
+
+  it('only the ballot, settling and results code list a round’s ballots (FR-7.12)', () => {
+    const users = sourceFiles(SRC)
+      .filter((f) => !isTest(f))
+      .filter((f) => /paths\.ballots\(/.test(readFileSync(f, 'utf8')))
+      .map(rel)
+      .sort();
+    expect(users).toEqual(['domain/ballots.ts', 'domain/results.ts', 'domain/settle.ts']);
+    // The results code reads them only after checking the round is revealed.
+    const text = readFileSync(join(SRC, 'domain/results.ts'), 'utf8');
+    expect(text.indexOf("!== 'revealed'")).toBeGreaterThan(-1);
+    expect(text.indexOf("!== 'revealed'")).toBeLessThan(text.indexOf('await finalBallots(ctx'));
   });
 
   it('the filter file imports nothing that can read the database', () => {
@@ -106,6 +132,10 @@ describe('routes that carry song data', () => {
   const COVERED = [
     'GET /api/leagues/:leagueId/rounds/:index/ballot',
     'GET /api/leagues/:leagueId/rounds/:index/playlist',
+    'GET /api/leagues/:leagueId/rounds/:index/results',
+    'POST /api/leagues/:leagueId/rounds/:index/results/recompute',
+    'POST /api/leagues/:leagueId/results/recompute',
+    'GET /api/leagues/:leagueId/standings',
     'POST /api/leagues/:leagueId/rounds/:index/ballot/submit',
     'PUT /api/leagues/:leagueId/rounds/:index/ballot',
     'GET /api/leagues/:leagueId/rounds/:index/songs',

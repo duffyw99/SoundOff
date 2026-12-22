@@ -222,7 +222,7 @@ Each round moves through a state machine: **Scheduled → Submission → Voting 
 | FR-9.6 | **Results are computed once voting has closed**, from the final ballots (after drafts are finalized, FR-7.6), and stored with the round. They are built the first time anyone reads results for a revealed round, and rebuilt from raw votes by an admin-only recompute (FR-9.7). Until the scheduler exists (Milestone 5) there is no other trigger. Computing is safe to repeat and gives the same results. | M |
 | FR-9.7 | **Admin recompute.** A league admin can rebuild a round's results, or every revealed round's, from the raw ballots. It rewrites the stored results and each round's `winnerUserId`, and the leaderboard follows because it is always built from the stored results. | M |
 | FR-9.8 | **Who sees what.** Results of a round are visible to league members once the round is Revealed, and to nobody before: not the owner, not admins. They show every song's submitter and comment, and every voter's points and comment on each song. Ballots stay private until then (FR-7.12). The reveal also shows a member their own ballot back. | M |
-| FR-9.9 | **People who have left.** A member who leaves or is removed keeps the songs they submitted and the ballots they cast: both still count for everyone else's scores. Results keep the display name the person had when results were first computed, and show "Former member" if there was none. They are not shown on the leaderboard once they are no longer a member, and cannot be a King of the Hill winner. | M |
+| FR-9.9 | **People who have left.** A member who leaves or is removed keeps the songs they submitted and the ballots they cast: both still count for everyone else's scores. Results keep the display name the person had when results were first computed, and show "Former member" if there was none. They are not listed on the league standings once they are no longer a member, and if one of them won a round, King of the Hill falls back to its automatic theme (FR-4.6). | M |
 
 ### 4.10 Notifications and Sharing
 
@@ -316,7 +316,7 @@ Planned (later milestones):
 - `GET /leagues/:id/rounds/:n/submissions/mine`, `POST /leagues/:id/rounds/:n/submissions`, `PUT` (swap) and `PATCH` (comment, artist) `/leagues/:id/rounds/:n/submissions/:submissionId`
 - `GET /rounds/:id/playlist` (phase-gated)
 - `PUT /rounds/:id/ballot` (draft), `POST /rounds/:id/ballot/submit`
-- `GET /rounds/:id/results` (revealed only), `GET /leagues/:id/standings`
+- `GET /leagues/:id/rounds/:n/results` (members, revealed only), `GET /leagues/:id/standings` (members), `POST /leagues/:id/rounds/:n/results/recompute` and `POST /leagues/:id/results/recompute` (admins)
 
 Not under `/api`: `GET /api/health` (health check) and `POST /internal/tick` (scheduler only, Google-signed token).
 

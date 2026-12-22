@@ -467,6 +467,14 @@ describe('buildStandings', () => {
     expect(buildStandings([])).toEqual([]);
   });
 
+  it('lists someone absent from every round after everyone else, even one with no points', () => {
+    const s = buildStandings([[o('A', 0, 10), o('B', 9, 10, { absent: true })]]);
+    expect(s.map((x) => [x.userId, x.rank])).toEqual([
+      ['A', 1],
+      ['B', 2],
+    ]);
+  });
+
   it('lists someone who was absent from every round, with nothing', () => {
     const s = buildStandings([[o('A', 4, 10), o('B', 9, 10, { absent: true })]]);
     expect(by(s, 'B')).toMatchObject({ score: 0, rounds: 0, absences: 1, rank: 2 });

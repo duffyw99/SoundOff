@@ -55,13 +55,19 @@ async function readEverything(w: World, who: Person) {
   const rounds = await who.browser.get(`/api/leagues/${w.leagueId}/rounds`);
   const playlist = await who.browser.get(`${w.url}/playlist`);
   const ballot = await who.browser.get(`${w.url}/ballot`);
+  const results = await who.browser.get(`${w.url}/results`);
+  const standings = await who.browser.get(`/api/leagues/${w.leagueId}/standings`);
   return {
     songs,
     mine,
     rounds,
     playlist,
     ballot,
-    text: [songs, mine, rounds, playlist, ballot].map((r) => JSON.stringify(r.body)).join('\n'),
+    results,
+    standings,
+    text: [songs, mine, rounds, playlist, ballot, results, standings]
+      .map((r) => JSON.stringify(r.body))
+      .join('\n'),
   };
 }
 
@@ -98,9 +104,20 @@ describe.each(['anonymous', 'hidden'] as const)(
       const w = await world(commentVisibility);
       for (const step of [0, DAY + 3_600_000, 3 * DAY, 4 * DAY]) {
         w.api.h.advance(step);
-        for (const route of ['songs', 'submissions/mine', 'playlist', 'ballot']) {
+        for (const route of ['songs', 'submissions/mine', 'playlist', 'ballot', 'results']) {
           expect((await w.pending.browser.get(`${w.url}/${route}`)).status).toBe(404);
           expect((await w.signedOut.get(`${w.url}/${route}`)).status).toBe(401);
+        }
+        const standings = `/api/leagues/${w.leagueId}/standings`;
+        expect((await w.pending.browser.get(standings)).status).toBe(404);
+        expect((await w.signedOut.get(standings)).status).toBe(401);
+        for (const recompute of [
+          `${w.url}/results/recompute`,
+          `/api/leagues/${w.leagueId}/results/recompute`,
+        ]) {
+          expect((await w.pending.browser.post(recompute)).status).toBe(404);
+          expect((await w.signedOut.post(recompute)).status).toBe(401);
+          expect((await w.member.browser.post(recompute)).status).toBe(403);
         }
       }
     });
@@ -204,6 +221,30 @@ describe.each(['anonymous', 'hidden'] as const)(
       }
     });
 
+    it('keeps results closed to everyone, admins and the owner included, until the reveal, then opens them to members only', async () => {
+      const w = await playRound();
+      for (const step of [0, 3 * DAY]) {
+        w.api.h.advance(step);
+        for (const p of everyone(w)) {
+          const r = await p.browser.get(`${w.url}/results`);
+          expect(r.status, `${p.name} before the reveal`).toBe(409);
+          expect(JSON.stringify(r.body)).not.toMatch(/Samuel|Patricia|userId|score/);
+          const s = await p.browser.get(`/api/leagues/${w.leagueId}/standings`);
+          expect(s.status).toBe(200);
+          expect(s.body).toMatchObject({ revealedRounds: 0, entries: [], champions: [] });
+        }
+      }
+      w.api.h.advance(4 * DAY); // revealed
+      for (const p of everyone(w)) {
+        const r = await p.browser.get(`${w.url}/results`);
+        expect(r.status, `${p.name} after the reveal`).toBe(200);
+        const names = r.body.players.map((x: { displayName: string }) => x.displayName).sort();
+        expect(names).toEqual(['Patricia-Submitter', 'Samuel-Submitter']);
+      }
+      expect((await w.pending.browser.get(`${w.url}/results`)).status).toBe(404);
+      expect((await w.signedOut.get(`${w.url}/results`)).status).toBe(401);
+    });
+
     it('keeps every ballot private to the person who cast it, in every phase', async () => {
       const w = await playRound();
       w.api.h.advance(3 * DAY);
@@ -223,12 +264,19 @@ describe.each(['anonymous', 'hidden'] as const)(
 
       for (const step of [0, 4 * DAY]) {
         w.api.h.advance(step);
+        const revealed = step > 0;
         for (const p of [w.owner, w.admin, w.member, w.pat]) {
           const r = await p.browser.get(`${w.url}/ballot`);
           expect(r.status).toBe(200);
           expect(r.body.ballot).toBeNull();
           expect(JSON.stringify(r.body)).not.toContain(SECRET);
-          expect(JSON.stringify(await readEverything(w, p))).not.toContain(SECRET);
+          const all = await readEverything(w, p);
+          // Once results exist, what each voter gave and said is part of them (FR-9.8), and
+          // nowhere else. Before that it is in nobody's response.
+          const { results, text: _unused, ...others } = all;
+          void _unused;
+          expect(JSON.stringify(others)).not.toContain(SECRET);
+          expect(JSON.stringify(results.body).includes(SECRET)).toBe(revealed);
         }
         const mine = await w.sam.browser.get(`${w.url}/ballot`);
         expect(JSON.stringify(mine.body)).toContain(SECRET);

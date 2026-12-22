@@ -1,5 +1,6 @@
 import type {
   BallotVotes,
+  RoundResults,
   JoinRequestStatus,
   LeagueRole,
   LeagueSettings,
@@ -61,6 +62,8 @@ export type RoundDoc = {
   themeSetBy?: ThemeSetBy;
   /** Set when the round is revealed (Milestone 4); King of the Hill reads it. */
   winnerUserId?: string;
+  /** Set once this round's results have been worked out and stored (FR-9.6). */
+  resultsComputedAt?: string;
   /**
    * The playlist order: song IDs, shuffled once when voting first needed it (FR-6.8). It lists
    * songs by ID only and says nothing about who submitted them.
@@ -102,4 +105,15 @@ export type BallotDoc = {
   votes: BallotVotes;
   updatedAt: string;
   finalizedAt: string | null;
+};
+
+/**
+ * A revealed round's results, derived from the songs and final ballots and rebuilt by the admin
+ * recompute (FR-9.6, FR-9.7). `names` keeps each player's name from when they were worked out, so
+ * someone who has since left is still named (FR-9.9).
+ */
+export type ResultsDoc = {
+  computedAt: string;
+  names: Record<string, string>;
+  results: RoundResults;
 };

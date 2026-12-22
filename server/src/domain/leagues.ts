@@ -205,6 +205,7 @@ export async function deleteLeague(
     await deleteRoundBallots(ctx, leagueId, index);
     await deleteRoundSongs(ctx, leagueId, index);
     await ctx.db.delete(paths.round(leagueId, index));
+    await ctx.db.delete(paths.result(leagueId, index));
   }
 
   for (const { id: requester } of await ctx.db.list(paths.joinRequests(leagueId))) {
