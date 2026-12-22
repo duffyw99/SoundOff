@@ -197,12 +197,18 @@ Each round moves through a state machine: **Scheduled → Submission → Voting 
 |---|---|---|
 | FR-8.1 | A song's round score is `max(0, upvotes − downvotes)`. | M |
 | FR-8.2 | With multiple songs per player, each song is scored individually and a player's round score is the sum. | M |
-| FR-8.3 | Score percentage for a song is its net score divided by its maximum possible score. Maximum possible is `eligibleVoters × effectiveCap`, where `eligibleVoters` excludes the submitter and `effectiveCap` is the cap after auto-adjust. *(Assumption to confirm.)* | S |
+| FR-8.3 | A song's score percentage is its score divided by the most it could have scored: the sum, over every other member who submitted a song, of the most that member could give one song (their `effectiveCap`, FR-7.3, which depends on how many songs they could score). Absentees are in the sum, because they could have voted. A player's round percentage is their round score over the sum of their songs' maximums. Shown as a whole percent, rounded. Resolves Open Question 1. | M |
 | FR-8.4 | The league leaderboard ranks players by cumulative net points. It also displays an overall percentage: cumulative net points divided by the sum of per-song maximums across completed rounds. | M |
-| FR-8.5 | Tiebreakers, in order: total gross upvotes received, number of unique voters who awarded points, highest single-voter award. Further ties are shared ranks. | M |
+| FR-8.5 | **Tiebreakers**, in order, for players with the same score: the most different people who gave their songs up points; then the fewest down points received; then down points from the fewest different people; then the earliest submission. Players still level share a rank (1, 1, 3). Set by the league owner. | M |
 | FR-8.6 | The round winner is the submitter with the highest round score, using the same tiebreakers. | M |
-| FR-8.7 | The league champion is the leaderboard leader after the final round closes. | M |
+| FR-8.7 | **The league champion** is declared when the final round has been revealed: the leader of the league standings, or everyone sharing first place when level on the league tiebreakers (FR-8.9). Nobody is declared if nobody scored. Until then the standings show the current leader without declaring a winner. | M |
 | FR-8.8 | **Absentees are disqualified from the ranking.** A member who submitted a song but has no final ballot once voting has closed and drafts have been finalized (FR-7.6) is an absentee. They still see their songs' scores and the reveal, but are left out of the standings for that round and have no rank. Anyone with a ballot is ranked, including one whose draft was finalized at the deadline with points unspent. A saved draft counts as a ballot only if it gives at least one point or comment; an empty one does not. A member with no votable songs is not an absentee. The votes an absentee's songs received still count for the voters who gave them. This is separate from Competitive Mode (FR-7.9). | M |
+| FR-8.9 | **Tiebreakers in detail** (FR-8.5). *Different people who gave up points* counts each person once, however many of a player's songs they scored, and does not count someone who only gave down points or a comment. *Down points* are the total down points on the player's songs, and *people who gave down points* is how many different people gave them. *Earliest submission* is the earliest time any of the player's songs in that round was submitted. For the league standings the same first three are taken over every counted round, counting each person once across the whole league. There is no league-wide earliest submission, so players level after those three share a rank and, if first, share the title. | M |
+| FR-8.10 | **Absent rounds add nothing to the leaderboard** (FR-8.8). A round a player was absent from contributes neither points nor possible points to their cumulative score and percentage, so it neither helps nor hurts the percentage. They stay on the leaderboard for rounds they were not absent from, and the leaderboard shows how many rounds they missed. | M |
+| FR-8.11 | **One winner per round.** The round winner is the first-ranked player (FR-8.6) with a score above zero. An absentee never wins, even with the most points (FR-8.8). The tiebreakers include the earliest submission, so a shared first place needs identical submission times; only then is one chosen by a fixed pseudo-random pick seeded with the league and round, so it is the same every time results are rebuilt. A round where nobody scored has no winner, and King of the Hill falls back to its automatic theme. The winner is recorded on the round as `winnerUserId` when results are computed (FR-4.4). | M |
+| FR-8.12 | **Round leaderboards are stored.** Each round's results, with its ranking, absentees listed last, winner, and every voter's points and comments, are stored when the round is revealed (FR-9.6) and kept for the life of the league. The league standings are built from them. | M |
+| FR-8.13 | **Top 3 are highlighted** on the round leaderboard and the league standings: ranks 1 to 3, including everyone who shares one of those ranks. | M |
+| FR-8.14 | **League complete.** When the final round has been revealed the league is complete: the standings are shown as final, the champion or champions are declared on the league home and the standings screen (FR-8.7), and every member sees them. | M |
 
 ### 4.9 Reveal
 
@@ -213,6 +219,10 @@ Each round moves through a state machine: **Scheduled → Submission → Voting 
 | FR-9.3 | The leaderboard updates atomically with the reveal. | M |
 | FR-9.4 | A revealed round stays permanently playable in-app as an archive. | M |
 | FR-9.5 | Live running tally after submitting your own ballot, for leagues of 6 or more players, admin-enabled. | L |
+| FR-9.6 | **Results are computed once voting has closed**, from the final ballots (after drafts are finalized, FR-7.6), and stored with the round. They are built the first time anyone reads results for a revealed round, and rebuilt from raw votes by an admin-only recompute (FR-9.7). Until the scheduler exists (Milestone 5) there is no other trigger. Computing is safe to repeat and gives the same results. | M |
+| FR-9.7 | **Admin recompute.** A league admin can rebuild a round's results, or every revealed round's, from the raw ballots. It rewrites the stored results and each round's `winnerUserId`, and the leaderboard follows because it is always built from the stored results. | M |
+| FR-9.8 | **Who sees what.** Results of a round are visible to league members once the round is Revealed, and to nobody before: not the owner, not admins. They show every song's submitter and comment, and every voter's points and comment on each song. Ballots stay private until then (FR-7.12). The reveal also shows a member their own ballot back. | M |
+| FR-9.9 | **People who have left.** A member who leaves or is removed keeps the songs they submitted and the ballots they cast: both still count for everyone else's scores. Results keep the display name the person had when results were first computed, and show "Former member" if there was none. They are not shown on the leaderboard once they are no longer a member, and cannot be a King of the Hill winner. | M |
 
 ### 4.10 Notifications and Sharing
 
@@ -326,7 +336,9 @@ Let `P` be the upvote pool, `D` the downvote pool (optional), and `C` the admin 
 3. A voter's allocations must satisfy: sum of up points is at most `P`, sum of down points is at most `D`, and each song receives at most `effectiveCap` up points.
 4. Song net score is `max(0, sum(up) − sum(down))`.
 5. Round score for a player is the sum of net scores of their songs.
-6. Leaderboard total is the sum of round scores over revealed rounds.
+6. Leaderboard total is the sum of round scores over revealed rounds, leaving out rounds the player was absent from (FR-8.10).
+7. A song's maximum score is the sum of `effectiveCap` over every other member who submitted; the percentage is score over maximum (FR-8.3).
+8. Players are ranked by score, then most different people who gave up points, then fewest down points, then down points from the fewest people, then earliest submission; players still level share a rank (FR-8.5, FR-8.9).
 
 **Edge cases to test:** a round with exactly 3 players; a player with several songs (their votable count differs from other voters'); a voter who submits an empty ballot; a draft auto-submitted at the deadline; a member removed mid-league; a tie for first place.
 
@@ -441,7 +453,7 @@ Estimates assume one developer working part-time (roughly 8 to 10 hours per week
 
 ## 12. Open Questions
 
-1. Confirm the score percentage definition (FR-8.3).
+1. ~~Confirm the score percentage definition (FR-8.3).~~ Decided: see FR-8.3.
 2. ~~Should a final ballot remain editable until the deadline, or lock on submit?~~ Decided: it locks on submit, and every point must be spent first (FR-7.5, FR-7.15, FR-7.16).
 3. What is the default maximum song duration? (Proposed: 10 minutes.)
 4. Should the participation view show names of who has not yet submitted or voted, or counts only? (Default: names, with an admin option for counts only.)
